@@ -92,7 +92,7 @@ TEST_F(EngineIntegrationTests, RenderOBJMeshBunny) {
       45.0f,                              // fov
       window->getFramebufferWidth(), window->getFramebufferHeight());
 
-  scene->addChildren({obj_mesh, camera});
+  scene->addChildren({camera, obj_mesh});
 
   scene->update();
   vulkan_manager->drawImage();
@@ -113,7 +113,7 @@ TEST_F(EngineIntegrationTests, CreateOBJMeshCapsule) {
       45.0f,                              // fov
       window->getFramebufferWidth(), window->getFramebufferHeight());
 
-  scene->addChildren({obj_mesh, camera});
+  scene->addChildren({camera, obj_mesh});
 
   scene->update();
   vulkan_manager->drawImage();
