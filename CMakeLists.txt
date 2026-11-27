@@ -74,7 +74,7 @@ endif()
 find_package(glfw3 REQUIRED)
 target_link_libraries(VulkanEngine glfw)
 
-find_package(Eigen3 3.3 REQUIRED NO_MODULE)
+find_package(Eigen3 REQUIRED NO_MODULE)
 target_link_libraries(VulkanEngine Eigen3::Eigen)
 
 # Add header only libraries
