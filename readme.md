@@ -29,7 +29,7 @@ CMake version 3.16 or higher is required for building.
 Tested on MacOS 14 Sonoma with Clang 15. Dependencies can be installed with [Homebrew](https://brew.sh/)
 
 ```
-brew install vulkan-tools glfw3 eigen
+brew install vulkan-tools glfw eigen
 mkdir build
 cmake -S . -B build
 cmake --build build

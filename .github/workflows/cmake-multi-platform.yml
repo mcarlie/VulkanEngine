@@ -80,7 +80,7 @@ jobs:
     - name: Install dependencies (macOS)
       if: runner.os == 'macOS'
       run: |
-        brew install vulkan-tools glfw3 eigen
+        brew install vulkan-tools glfw eigen
 
     - name: Install dependencies (Windows)
       if: runner.os == 'Windows'
