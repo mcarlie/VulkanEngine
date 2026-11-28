@@ -16,6 +16,7 @@ var class_vulkan_engine_1_1_window =
     [ "mouseButtonPressedCallback", "class_vulkan_engine_1_1_window.html#a746632c84a3f1c2a5dc180979d58d691", null ],
     [ "mousePositionCallback", "class_vulkan_engine_1_1_window.html#ae8c7a1af608b8d987a25efa8a7ca5851", null ],
     [ "mouseScrollCallback", "class_vulkan_engine_1_1_window.html#aeaca64d3fadabdca42596b7a9ba1dce5", null ],
+    [ "resetSizeChanged", "class_vulkan_engine_1_1_window.html#a37d120ceec07715de41ef891cf0cc5d7", null ],
     [ "setHeight", "class_vulkan_engine_1_1_window.html#acf430f19a375550cf5732bbca10fb7ff", null ],
     [ "setTitle", "class_vulkan_engine_1_1_window.html#a9bc4bad898f0d950ced3003fdc6d7861", null ],
     [ "setWidth", "class_vulkan_engine_1_1_window.html#a4aef9c76a0984599354b8204c5aa68b3", null ],
