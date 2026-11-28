@@ -158,26 +158,28 @@ $(document).ready(function(){initNavTree('_o_b_j_mesh_8h_source.html',''); initR
 <div class="line"><a id="l00082" name="l00082"></a><span class="lineno">   82</span> </div>
 <div class="line"><a id="l00083" name="l00083"></a><span class="lineno">   83</span>  std::vector&lt;std::shared_ptr&lt;GraphicsPipeline&gt;&gt; graphics_pipelines;</div>
 <div class="line"><a id="l00084" name="l00084"></a><span class="lineno">   84</span> </div>
-<div class="line"><a id="l00086" name="l00086"></a><span class="lineno">   86</span>  std::vector&lt;std::shared_ptr&lt;UniformBuffer&lt;MvpUbo&gt;&gt;&gt; mvp_buffers;</div>
+<div class="line"><a id="l00086" name="l00086"></a><span class="lineno">   86</span>  std::vector&lt;bool&gt; transparent_meshes;</div>
 <div class="line"><a id="l00087" name="l00087"></a><span class="lineno">   87</span> </div>
-<div class="line"><a id="l00088" name="l00088"></a><span class="lineno">   88</span>  std::vector&lt;std::vector&lt;std::shared_ptr&lt;UniformBuffer&lt;Material&gt;&gt;&gt;&gt;</div>
-<div class="line"><a id="l00089" name="l00089"></a><span class="lineno">   89</span>      material_buffers;</div>
+<div class="line"><a id="l00089" name="l00089"></a><span class="lineno">   89</span>  std::vector&lt;std::shared_ptr&lt;UniformBuffer&lt;MvpUbo&gt;&gt;&gt; mvp_buffers;</div>
 <div class="line"><a id="l00090" name="l00090"></a><span class="lineno">   90</span> </div>
-<div class="line"><a id="l00092" name="l00092"></a><span class="lineno">   92</span>  std::unordered_map&lt;std::string, std::shared_ptr&lt;Descriptor&gt;&gt; textures;</div>
+<div class="line"><a id="l00091" name="l00091"></a><span class="lineno">   91</span>  std::vector&lt;std::vector&lt;std::shared_ptr&lt;UniformBuffer&lt;Material&gt;&gt;&gt;&gt;</div>
+<div class="line"><a id="l00092" name="l00092"></a><span class="lineno">   92</span>      material_buffers;</div>
 <div class="line"><a id="l00093" name="l00093"></a><span class="lineno">   93</span> </div>
-<div class="line"><a id="l00095" name="l00095"></a><span class="lineno">   95</span>  std::unordered_map&lt;std::string, std::shared_ptr&lt;Descriptor&gt;&gt; alpha_textures;</div>
+<div class="line"><a id="l00095" name="l00095"></a><span class="lineno">   95</span>  std::unordered_map&lt;std::string, std::shared_ptr&lt;Descriptor&gt;&gt; textures;</div>
 <div class="line"><a id="l00096" name="l00096"></a><span class="lineno">   96</span> </div>
-<div class="line"><a id="l00098" name="l00098"></a><span class="lineno">   98</span>  <span class="keywordtype">bool</span> graphics_pipeline_updated;</div>
+<div class="line"><a id="l00098" name="l00098"></a><span class="lineno">   98</span>  std::unordered_map&lt;std::string, std::shared_ptr&lt;Descriptor&gt;&gt; alpha_textures;</div>
 <div class="line"><a id="l00099" name="l00099"></a><span class="lineno">   99</span> </div>
-<div class="line"><a id="l00100" name="l00100"></a><span class="lineno">  100</span>  Eigen::Vector3f point_light_position;</div>
-<div class="line"><a id="l00101" name="l00101"></a><span class="lineno">  101</span>  <span class="keywordtype">bool</span> point_light_enabled;</div>
+<div class="line"><a id="l00101" name="l00101"></a><span class="lineno">  101</span>  <span class="keywordtype">bool</span> graphics_pipeline_updated;</div>
 <div class="line"><a id="l00102" name="l00102"></a><span class="lineno">  102</span> </div>
-<div class="line"><a id="l00104" name="l00104"></a><span class="lineno">  104</span>  <a class="code hl_struct" href="struct_bounding_box.html">BoundingBox&lt;Eigen::Vector3f&gt;</a> bounding_box;</div>
-<div class="line"><a id="l00105" name="l00105"></a><span class="lineno">  105</span>};</div>
-<div class="line"><a id="l00106" name="l00106"></a><span class="lineno">  106</span> </div>
-<div class="line"><a id="l00107" name="l00107"></a><span class="lineno">  107</span>}  <span class="comment">// namespace VulkanEngine</span></div>
-<div class="line"><a id="l00108" name="l00108"></a><span class="lineno">  108</span> </div>
-<div class="line"><a id="l00109" name="l00109"></a><span class="lineno">  109</span><span class="preprocessor">#endif  </span><span class="comment">// INCLUDE_VULKANENGINE_OBJMESH_H_</span></div>
+<div class="line"><a id="l00103" name="l00103"></a><span class="lineno">  103</span>  Eigen::Vector3f point_light_position;</div>
+<div class="line"><a id="l00104" name="l00104"></a><span class="lineno">  104</span>  <span class="keywordtype">bool</span> point_light_enabled;</div>
+<div class="line"><a id="l00105" name="l00105"></a><span class="lineno">  105</span> </div>
+<div class="line"><a id="l00107" name="l00107"></a><span class="lineno">  107</span>  <a class="code hl_struct" href="struct_bounding_box.html">BoundingBox&lt;Eigen::Vector3f&gt;</a> bounding_box;</div>
+<div class="line"><a id="l00108" name="l00108"></a><span class="lineno">  108</span>};</div>
+<div class="line"><a id="l00109" name="l00109"></a><span class="lineno">  109</span> </div>
+<div class="line"><a id="l00110" name="l00110"></a><span class="lineno">  110</span>}  <span class="comment">// namespace VulkanEngine</span></div>
+<div class="line"><a id="l00111" name="l00111"></a><span class="lineno">  111</span> </div>
+<div class="line"><a id="l00112" name="l00112"></a><span class="lineno">  112</span><span class="preprocessor">#endif  </span><span class="comment">// INCLUDE_VULKANENGINE_OBJMESH_H_</span></div>
 <div class="ttc" id="aclass_vulkan_engine_1_1_o_b_j_mesh_html"><div class="ttname"><a href="class_vulkan_engine_1_1_o_b_j_mesh.html">VulkanEngine::OBJMesh</a></div><div class="ttdoc">A SceneObject which represents an OBJMesh.</div><div class="ttdef"><b>Definition:</b> OBJMesh.h:27</div></div>
 <div class="ttc" id="aclass_vulkan_engine_1_1_o_b_j_mesh_html_a00c4a2d1be609446c56147d2e356dbe4"><div class="ttname"><a href="class_vulkan_engine_1_1_o_b_j_mesh.html#a00c4a2d1be609446c56147d2e356dbe4">VulkanEngine::OBJMesh::setPointLight</a></div><div class="ttdeci">void setPointLight(const Eigen::Vector3f &amp;position, bool enabled)</div><div class="ttdoc">Set the position and enabled state of the camera-following point light.</div><div class="ttdef"><b>Definition:</b> OBJMesh.cpp:283</div></div>
 <div class="ttc" id="aclass_vulkan_engine_1_1_o_b_j_mesh_html_a335e347b0315357463eb6a35a7ef019d"><div class="ttname"><a href="class_vulkan_engine_1_1_o_b_j_mesh.html#a335e347b0315357463eb6a35a7ef019d">VulkanEngine::OBJMesh::~OBJMesh</a></div><div class="ttdeci">virtual ~OBJMesh()</div><div class="ttdoc">Destructor.</div><div class="ttdef"><b>Definition:</b> OBJMesh.cpp:276</div></div>
