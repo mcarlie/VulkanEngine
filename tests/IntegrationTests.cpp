@@ -32,6 +32,8 @@ class EngineIntegrationTests : public ::testing::Test {
  protected:
   std::streambuf* cerr_backup;
   std::stringstream cerr_buffer;
+  std::streambuf* cout_backup;
+  std::stringstream cout_buffer;
 
   VulkanEngine::VulkanManager* vulkan_manager;
   std::shared_ptr<VulkanEngine::GLFWWindow> window;
@@ -40,6 +42,8 @@ class EngineIntegrationTests : public ::testing::Test {
     // Override cerr to read error messages.
     cerr_backup = std::cerr.rdbuf();
     std::cerr.rdbuf(cerr_buffer.rdbuf());
+    cout_backup = std::cout.rdbuf();
+    std::cout.rdbuf(cout_buffer.rdbuf());
 
     window.reset(new VulkanEngine::GLFWWindow(1280, 800, "Test Window", false));
     ASSERT_TRUE(window->initialize(true));
@@ -50,6 +54,7 @@ class EngineIntegrationTests : public ::testing::Test {
 
   void TearDown() override {
     std::cerr.rdbuf(cerr_backup);
+    std::cout.rdbuf(cout_backup);
     window.reset();
     vulkan_manager->resetInstance();
   }
@@ -120,4 +125,6 @@ TEST_F(EngineIntegrationTests, CreateOBJMeshCapsule) {
 
   ASSERT_TRUE(cerr_buffer.str().find("Provided obj path path is invalid") ==
               std::string::npos);
+  ASSERT_NE(cout_buffer.str().find("Loaded texture: capsule0.jpg"),
+            std::string::npos);
 }

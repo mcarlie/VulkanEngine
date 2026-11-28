@@ -28,7 +28,7 @@ class OBJMesh : public SceneObject {
  public:
   /// Constructor.
   /// \param obj_file Path to obj file.
-  /// \param mtl_file Path to mtl file location.
+  /// \param mtl_path Path to the associated MTL file.
   OBJMesh(std::filesystem::path obj_file, std::filesystem::path mtl_path = "",
           const std::shared_ptr<Shader> _shader = std::shared_ptr<Shader>());
 

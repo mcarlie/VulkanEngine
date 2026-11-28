@@ -39,6 +39,7 @@
 #include <thread>
 #include <tuple>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 #define TINYOBJLOADER_IMPLEMENTATION
@@ -250,8 +251,11 @@ VulkanEngine::OBJMesh::OBJMesh(
                 << mtl_path_error.value() << " " << mtl_path_error.message()
                 << std::endl;
     }
-    mtl_path /= "";  // Appends a / on POSIX systems. tinyobj doesn't recognize
-                     // the path otherwise
+    mtl_path = mtl_path.parent_path();
+    if (mtl_path.empty()) {
+      mtl_path = ".";
+    }
+    mtl_path /= "";  // tinyobj expects a trailing separator in its base path.
   } else {
     auto obj_file_copy = obj_file;
     mtl_path = obj_file_copy.remove_filename();
@@ -419,6 +423,26 @@ void VulkanEngine::OBJMesh::loadOBJ(const char* obj_path,
 
   meshes.resize(shapes.size());
 
+  std::vector<std::string> texture_names;
+  std::unordered_set<std::string> unique_texture_names;
+  for (const auto& shape : shapes) {
+    if (shape.mesh.material_ids.empty()) {
+      continue;
+    }
+
+    const int material_id = shape.mesh.material_ids[0];
+    if (material_id < 0 ||
+        static_cast<size_t>(material_id) >= materials.size()) {
+      continue;
+    }
+
+    const auto& texture_name = materials[material_id].diffuse_texname;
+    if (!texture_name.empty() &&
+        unique_texture_names.insert(texture_name).second) {
+      texture_names.push_back(texture_name);
+    }
+  }
+
   int num_threads = std::min(std::thread::hardware_concurrency() * 6,
                              static_cast<unsigned int>(meshes.size()));
   int chunk_size = meshes.size() / num_threads;
@@ -443,8 +467,100 @@ void VulkanEngine::OBJMesh::loadOBJ(const char* obj_path,
   }
   std::cout << std::endl;
 
+  struct DecodedTexture {
+    std::string name;
+    int width = 0;
+    int height = 0;
+    std::vector<unsigned char> pixels;
+  };
+
+  std::vector<DecodedTexture> decoded_textures(texture_names.size());
+  if (!texture_names.empty()) {
+    const size_t texture_thread_count =
+        std::min(texture_names.size(),
+                 static_cast<size_t>(
+                     std::max(1u, std::thread::hardware_concurrency())));
+    const size_t texture_chunk_size =
+        (texture_names.size() + texture_thread_count - 1) /
+        texture_thread_count;
+    std::vector<std::future<void>> texture_futures;
+
+    for (size_t thread_index = 0; thread_index < texture_thread_count;
+         ++thread_index) {
+      const size_t start = thread_index * texture_chunk_size;
+      const size_t end = std::min(start + texture_chunk_size,
+                                  texture_names.size());
+      texture_futures.push_back(std::async(
+          std::launch::async, [&, start, end] {
+            for (size_t i = start; i < end; ++i) {
+              auto& decoded = decoded_textures[i];
+              decoded.name = texture_names[i];
+
+              const std::string texture_path =
+                  std::string(mtl_path) + decoded.name;
+              std::unique_ptr<unsigned char, decltype(&stbi_image_free)>
+                  image_data(stbi_load(texture_path.c_str(), &decoded.width,
+                                       &decoded.height, nullptr, 4),
+                             &stbi_image_free);
+              if (!image_data) {
+                continue;
+              }
+
+              const size_t image_size =
+                  static_cast<size_t>(decoded.width) * decoded.height * 4;
+              decoded.pixels.assign(image_data.get(),
+                                    image_data.get() + image_size);
+            }
+          }));
+    }
+
+    for (auto& future : texture_futures) {
+      future.get();
+    }
+  }
+
   std::thread compute_bbox_thread(computeBoundingBox, std::ref(meshes),
                                   std::ref(bounding_box));
+
+  using RGBATexture2D1S =
+      VulkanEngine::StagedBuffer<VulkanEngine::ShaderImage<
+          vk::Format::eR8G8B8A8Unorm, vk::ImageType::e2D,
+          vk::ImageTiling::eOptimal, vk::SampleCountFlagBits::e1>>;
+
+  VulkanEngine::SingleUsageCommandBuffer texture_command_buffer;
+  bool texture_command_buffer_started = false;
+  for (const auto& decoded : decoded_textures) {
+    if (decoded.pixels.empty()) {
+      std::cerr << "OBJMesh texture: " << decoded.name
+                << " could not be loaded" << std::endl;
+      continue;
+    }
+
+    if (!texture_command_buffer_started) {
+      texture_command_buffer.beginSingleUsageCommandBuffer();
+      texture_command_buffer_started = true;
+    }
+
+    auto texture = std::make_shared<RGBATexture2D1S>(
+        vk::ImageLayout::eUndefined,
+        vk::ImageUsageFlagBits::eTransferDst |
+            vk::ImageUsageFlagBits::eTransferSrc |
+            vk::ImageUsageFlagBits::eSampled,
+        VMA_MEMORY_USAGE_GPU_ONLY, static_cast<uint32_t>(decoded.width),
+        static_cast<uint32_t>(decoded.height), 1, sizeof(unsigned char) * 4, 1,
+        1, vk::DescriptorType::eCombinedImageSampler,
+        vk::ShaderStageFlagBits::eFragment);
+    texture->setImageData(decoded.pixels.data());
+    texture->createImageView(vk::ImageViewType::e2D,
+                             vk::ImageAspectFlagBits::eColor);
+    texture->createSampler();
+    texture->transferBuffer(texture_command_buffer.single_use_command_buffer);
+    textures[decoded.name] = texture;
+    std::cout << "Loaded texture: " << decoded.name << std::endl;
+  }
+  if (texture_command_buffer_started) {
+    texture_command_buffer.endSingleUsageCommandBuffer();
+  }
 
   std::cout << "Processing materials..." << std::endl;
 
@@ -479,56 +595,16 @@ void VulkanEngine::OBJMesh::loadOBJ(const char* obj_path,
       }
     }
 
-    using RGBATexture2D1S =
-        VulkanEngine::StagedBuffer<VulkanEngine::ShaderImage<
-            vk::Format::eR8G8B8A8Unorm, vk::ImageType::e2D,
-            vk::ImageTiling::eOptimal, vk::SampleCountFlagBits::e1>>;
-
     std::shared_ptr<RGBATexture2D1S> texture;
 
-    VulkanEngine::SingleUsageCommandBuffer command_buffer;
-    command_buffer.beginSingleUsageCommandBuffer();
     if (material_id != -1 && materials[material_id].diffuse_texname != "") {
-      if (textures.count(materials[material_id].diffuse_texname) == 0) {
-        int texture_width;
-        int texture_height;
-        int channels_in_file;
-        unsigned char* image_data = stbi_load(
-            (std::string(mtl_path) + materials[material_id].diffuse_texname)
-                .c_str(),
-            &texture_width, &texture_height, &channels_in_file, 4);
-
-        if (image_data) {
-          texture.reset(new RGBATexture2D1S(
-              vk::ImageLayout::eUndefined,
-              vk::ImageUsageFlagBits::eTransferDst |
-                  vk::ImageUsageFlagBits::eTransferSrc |
-                  vk::ImageUsageFlagBits::eSampled,
-              VMA_MEMORY_USAGE_GPU_ONLY, static_cast<uint32_t>(texture_width),
-              static_cast<uint32_t>(texture_height), 1,
-              sizeof(unsigned char) * 4, 1, 1,
-              vk::DescriptorType::eCombinedImageSampler,
-              vk::ShaderStageFlagBits::eFragment));
-
-          texture->setImageData(image_data);
-          texture->createImageView(vk::ImageViewType::e2D,
-                                   vk::ImageAspectFlagBits::eColor);
-          texture->createSampler();
-          texture->transferBuffer(command_buffer.single_use_command_buffer);
-          textures[materials[material_id].diffuse_texname] = texture;
-          std::cout << "Loaded texture: "
-                    << materials[material_id].diffuse_texname << std::endl;
-
-        } else {
-          std::cerr << "OBJMesh texture: " << materials[i].diffuse_texname
-                    << " could not be loaded" << std::endl;
-        }
-      } else {
+      const auto texture_it =
+          textures.find(materials[material_id].diffuse_texname);
+      if (texture_it != textures.end()) {
         texture = std::static_pointer_cast<RGBATexture2D1S>(
-            textures[materials[material_id].diffuse_texname]);
+            texture_it->second);
       }
     }
-    command_buffer.endSingleUsageCommandBuffer();
 
     std::shared_ptr<Shader> shader;
     std::shared_ptr<ShaderModule> vertex_shader(new ShaderModule(
