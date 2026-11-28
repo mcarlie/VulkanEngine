@@ -583,6 +583,14 @@ void VulkanEngine::OBJMesh::loadOBJ(const char* obj_path,
         material_data.diffuse[0] = materials[material_id].diffuse[0];
         material_data.diffuse[1] = materials[material_id].diffuse[1];
         material_data.diffuse[2] = materials[material_id].diffuse[2];
+        if (!materials[material_id].diffuse_texname.empty() &&
+            material_data.diffuse[0] == 0.0f &&
+            material_data.diffuse[1] == 0.0f &&
+            material_data.diffuse[2] == 0.0f) {
+          material_data.diffuse[0] = 1.0f;
+          material_data.diffuse[1] = 1.0f;
+          material_data.diffuse[2] = 1.0f;
+        }
         material_data.specular[0] = materials[material_id].specular[0];
         material_data.specular[1] = materials[material_id].specular[1];
         material_data.specular[2] = materials[material_id].specular[2];
