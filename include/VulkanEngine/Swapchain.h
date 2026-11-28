@@ -25,9 +25,13 @@ class Swapchain {
   /// Destructor.
   ~Swapchain();
 
+  bool acquireNextImage();
+
   bool present();
 
   vk::Framebuffer getFramebuffer(size_t index);
+
+  uint32_t getCurrentImageIndex() const;
 
   vk::SwapchainKHR getVkSwapChain();
 
@@ -44,6 +48,8 @@ class Swapchain {
   std::vector<vk::Fence> vk_in_flight_fences;
 
   std::shared_ptr<Window> window;
+  uint32_t current_image_index = 0;
+  bool image_acquired = false;
 };
 
 }  // namespace VulkanEngine

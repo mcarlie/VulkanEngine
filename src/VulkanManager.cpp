@@ -44,7 +44,9 @@ VulkanEngine::VulkanManager::VulkanManager()
     : frames_in_flight(3),
       current_frame(0),
       window(nullptr),
-      initialized(false) {}
+      initialized(false),
+      frame_started(false),
+      swapchain_recreation_pending(false) {}
 
 VulkanEngine::VulkanManager::~VulkanManager() { cleanup(); }
 
@@ -144,22 +146,66 @@ vk::CommandBuffer VulkanEngine::VulkanManager::getCurrentCommandBuffer() {
 }
 
 vk::Framebuffer VulkanEngine::VulkanManager::getCurrentSwapchainFramebuffer() {
-  return swapchain->getFramebuffer(current_frame);
+  return swapchain->getFramebuffer(getCurrentSwapchainImageIndex());
+}
+
+uint32_t VulkanEngine::VulkanManager::getCurrentSwapchainImageIndex() const {
+  return swapchain->getCurrentImageIndex();
+}
+
+bool VulkanEngine::VulkanManager::beginFrame() {
+  if (frame_started) {
+    throw std::runtime_error("A frame is already in progress!");
+  }
+
+  if (window->sizeHasChanged()) {
+    swapchain_recreation_pending = true;
+  }
+
+  if (swapchain_recreation_pending) {
+    if (!recreateSwapchain()) {
+      return false;
+    }
+    swapchain_recreation_pending = false;
+  }
+
+  if (!swapchain->acquireNextImage()) {
+    swapchain_recreation_pending = true;
+    return false;
+  }
+
+  frame_started = true;
+  return true;
+}
+
+bool VulkanEngine::VulkanManager::recreateSwapchain() {
+  const uint32_t width = window->getFramebufferWidth();
+  const uint32_t height = window->getFramebufferHeight();
+  if (width == 0 || height == 0) {
+    return false;
+  }
+
+  device->waitIdle();
+  swapchain.reset();
+  default_render_pass.reset();
+  default_render_pass.reset(new RenderPass(width, height));
+  swapchain.reset(
+      new Swapchain(frames_in_flight, window, default_render_pass));
+  current_frame = 0;
+  return true;
 }
 
 void VulkanEngine::VulkanManager::waitForFence() { swapchain->waitForFence(); }
 
 void VulkanEngine::VulkanManager::drawImage() {
+  if (!frame_started) {
+    return;
+  }
+
+  frame_started = false;
   // Submit commands to the queue
   if (!swapchain->present()) {
-    device->waitIdle();
-    swapchain.reset();
-    default_render_pass.reset();
-    default_render_pass.reset(new RenderPass(window->getFramebufferWidth(),
-                                             window->getFramebufferHeight()));
-    swapchain.reset(
-        new Swapchain(frames_in_flight, window, default_render_pass));
-    current_frame = 0;
+    swapchain_recreation_pending = true;
     return;
   }
 

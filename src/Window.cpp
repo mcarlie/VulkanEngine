@@ -72,6 +72,8 @@ bool VulkanEngine::Window::isFullScreen() const { return full_screen; }
 
 bool VulkanEngine::Window::sizeHasChanged() const { return size_changed; }
 
+void VulkanEngine::Window::resetSizeChanged() { size_changed = false; }
+
 void VulkanEngine::Window::mousePositionCallback(double xpos, double ypos) {
   if (mouse_input.get()) {
     mouse_input->setPosition(xpos, ypos);

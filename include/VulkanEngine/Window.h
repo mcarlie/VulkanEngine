@@ -89,6 +89,9 @@ class Window {
   /// \return True if the size has changed.
   bool sizeHasChanged() const;
 
+  /// Clear the size-changed flag after resize-dependent resources are updated.
+  void resetSizeChanged();
+
  protected:
   /// Callback which sets the current position of the mouse
   /// \param xpos The x position of the mouse

@@ -131,26 +131,46 @@ VulkanEngine::Swapchain::~Swapchain() {
   }
 }
 
-bool VulkanEngine::Swapchain::present() {
-  uint32_t image_index;
+bool VulkanEngine::Swapchain::acquireNextImage() {
   auto& vulkan_manager = VulkanManager::getInstance();
   auto vk_device = vulkan_manager.getDevice()->getVkDevice();
 
   const uint64_t current_frame = vulkan_manager.getCurrentFrame();
+  auto fence_wait_result = vk_device.waitForFences(
+      static_cast<uint32_t>(vk_in_flight_fences.size()),
+      vk_in_flight_fences.data(), VK_TRUE,
+      std::numeric_limits<uint64_t>::max());
+  if (fence_wait_result != vk::Result::eSuccess) {
+    throw std::runtime_error("Failed to wait for frame fence!");
+  }
 
   // Acquire the next available swapchain image that we can write to
   vk::Result result = vk_device.acquireNextImageKHR(
       vk_swapchain, std::numeric_limits<uint32_t>::max(),
-      vk_image_available_semaphores[current_frame], nullptr, &image_index);
+      vk_image_available_semaphores[current_frame], nullptr,
+      &current_image_index);
 
   // If the window size has changed or the image view is out of date
   // according to Vulkan then recreate the pipeline from the swapchain stage
-  if (result == vk::Result::eErrorOutOfDateKHR || window->sizeHasChanged()) {
+  if (result == vk::Result::eErrorOutOfDateKHR) {
     return false;
   } else if (result != vk::Result::eSuccess &&
              result != vk::Result::eSuboptimalKHR) {
-    throw std::runtime_error("Failed to acquire image!");
+    throw std::runtime_error("Failed to acquire image! Vulkan result: " +
+                             std::to_string(static_cast<int>(result)));
   }
+  image_acquired = true;
+  return true;
+}
+
+bool VulkanEngine::Swapchain::present() {
+  if (!image_acquired) {
+    throw std::runtime_error("Cannot present without an acquired image!");
+  }
+
+  auto& vulkan_manager = VulkanManager::getInstance();
+  auto vk_device = vulkan_manager.getDevice()->getVkDevice();
+  const uint64_t current_frame = vulkan_manager.getCurrentFrame();
 
   vk::Semaphore signal_semaphores[] = {
       vk_rendering_finished_semaphores[current_frame]};
@@ -171,18 +191,6 @@ bool VulkanEngine::Swapchain::present() {
                          .setSignalSemaphoreCount(signal_semaphores_count)
                          .setPSignalSemaphores(signal_semaphores);
 
-  auto fence_wait_result =
-      vk_device.waitForFences(1, &vk_in_flight_fences[current_frame], VK_TRUE,
-                              std::numeric_limits<uint64_t>::max());
-
-  if (fence_wait_result != vk::Result::eSuccess) {
-    if (fence_wait_result == vk::Result::eTimeout) {
-      throw std::runtime_error("Timeout while waiting for fence!");
-    } else {
-      throw std::runtime_error("Failed to wait for fence!");
-    }
-  }
-
   vk_device.resetFences(vk_in_flight_fences[current_frame]);
 
   auto vk_graphics_queue = vulkan_manager.getDevice()->getVkGraphicsQueue();
@@ -194,17 +202,27 @@ bool VulkanEngine::Swapchain::present() {
                           .setPWaitSemaphores(signal_semaphores)
                           .setSwapchainCount(1)
                           .setPSwapchains(swapchains)
-                          .setPImageIndices(&image_index);
+                          .setPImageIndices(&current_image_index);
 
   auto present_result = vk_graphics_queue.presentKHR(present_info);
-  if (present_result != vk::Result::eSuccess) {
+  image_acquired = false;
+  if (present_result != vk::Result::eSuccess &&
+      present_result != vk::Result::eSuboptimalKHR &&
+      present_result != vk::Result::eErrorOutOfDateKHR) {
     throw std::runtime_error("Error presenting image to screen");
   }
-  return true;
+  return present_result == vk::Result::eSuccess;
 }
 
 vk::Framebuffer VulkanEngine::Swapchain::getFramebuffer(size_t index) {
   return vk_swapchain_framebuffers[index];
+}
+
+uint32_t VulkanEngine::Swapchain::getCurrentImageIndex() const {
+  if (!image_acquired) {
+    throw std::runtime_error("No swapchain image is currently acquired!");
+  }
+  return current_image_index;
 }
 
 vk::SwapchainKHR VulkanEngine::Swapchain::getVkSwapChain() {

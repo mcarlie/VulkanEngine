@@ -45,7 +45,6 @@ VulkanEngine::GLFWWindow::~GLFWWindow() {
 }
 
 void VulkanEngine::GLFWWindow::update() {
-  size_changed = false;
   mouseScrollCallback(0.0, 0.0);
   glfwPollEvents();
 }

@@ -154,8 +154,6 @@ void VulkanEngine::RenderPass::begin() {
 
   auto& vulkan_manager = VulkanManager::getInstance();
 
-  vulkan_manager.waitForFence();
-
   auto command_buffer = vulkan_manager.getCurrentCommandBuffer();
 
   command_buffer.begin(begin_info);

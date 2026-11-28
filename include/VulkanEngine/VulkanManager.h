@@ -82,9 +82,13 @@ class VulkanManager {
 
   vk::CommandBuffer getCurrentCommandBuffer();
 
+  bool beginFrame();
+
   void waitForFence();
 
   vk::Framebuffer getCurrentSwapchainFramebuffer();
+
+  uint32_t getCurrentSwapchainImageIndex() const;
 
   /// Executes all command buffers and swaps buffers.
   void drawImage();
@@ -102,6 +106,7 @@ class VulkanManager {
   const size_t getFramesInFlight() const { return frames_in_flight; }
 
  private:
+  bool recreateSwapchain();
   void cleanup();
 
   /// The main Vulkan instance
@@ -118,6 +123,8 @@ class VulkanManager {
   size_t current_frame;
 
   bool initialized;
+  bool frame_started;
+  bool swapchain_recreation_pending;
 };
 
 }  // namespace VulkanEngine

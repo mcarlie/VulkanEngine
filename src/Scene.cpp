@@ -40,9 +40,20 @@ void VulkanEngine::Scene::update() {
       window->update();
     }
   }
-  VulkanManager::getInstance().getDefaultRenderPass()->begin();
+  auto& vulkan_manager = VulkanManager::getInstance();
+  if (!vulkan_manager.beginFrame()) {
+    return;
+  }
+
+  const auto render_pass = vulkan_manager.getDefaultRenderPass();
+  render_pass->begin();
   SceneObject::update(state_instance);
-  VulkanManager::getInstance().getDefaultRenderPass()->end();
+  render_pass->end();
+  for (const auto& window : windows) {
+    if (window.get() != nullptr) {
+      window->resetSizeChanged();
+    }
+  }
 }
 
 const std::shared_ptr<VulkanEngine::Window>
