@@ -79,6 +79,7 @@ OBJViewer demonstrates loading and rendering an OBJ file with the API.
 ```
 
 Use the `--obj` option to specify the obj file and `--mtl` to specify the mtl file (if it's not in the same directory).
+Press **F** to toggle a point light at the camera position.
 
 ## Test
 Tests can be enabled with the BUILD_TESTS CMake option.

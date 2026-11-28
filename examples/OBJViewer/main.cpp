@@ -140,8 +140,20 @@ int main(int argc, char** argv) {
   // Main scene loop.
   unsigned frame_count = 0;
   Eigen::Vector2d prev_mouse_position = {0.0, 0.0};
+  bool point_light_enabled = false;
+  bool f_key_down = false;
   while (!window->shouldClose()) {
     if (keyboard_input.get()) {
+      const auto f_key_status =
+          keyboard_input->getLastKeyStatus(GLFW_KEY_F);
+      const bool f_key_is_down =
+          f_key_status == VulkanEngine::KeyboardInput::PRESSED ||
+          f_key_status == VulkanEngine::KeyboardInput::REPEAT;
+      if (f_key_is_down && !f_key_down) {
+        point_light_enabled = !point_light_enabled;
+      }
+      f_key_down = f_key_is_down;
+
       Eigen::Affine3f camera_transform =
           Eigen::Affine3f(camera->getTransform());
 
@@ -202,6 +214,9 @@ int main(int argc, char** argv) {
       }
     }
 
+    const Eigen::Vector3f camera_position =
+        camera->getTransform().block<3, 1>(0, 3);
+    obj_mesh->setPointLight(camera_position, point_light_enabled);
     scene->update();
     vulkan_manager.drawImage();
     ++frame_count;

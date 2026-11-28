@@ -38,11 +38,15 @@ class OBJMesh : public SceneObject {
   /// \return The OBJMesh's bounding box.
   const BoundingBox<Eigen::Vector3f>& getBoundingBox() const;
 
+  /// Set the position and enabled state of the camera-following point light.
+  void setPointLight(const Eigen::Vector3f& position, bool enabled);
+
  private:
   struct MvpUbo {
     Eigen::Matrix4f model;
     Eigen::Matrix4f view;
     Eigen::Matrix4f projection;
+    Eigen::Vector4f point_light_position_enabled;
   };
 
   struct Material {
@@ -87,6 +91,9 @@ class OBJMesh : public SceneObject {
 
   /// True if the graphics pipeline has been updated.
   bool graphics_pipeline_updated;
+
+  Eigen::Vector3f point_light_position;
+  bool point_light_enabled;
 
   /// The OBJMesh's bounding box.
   BoundingBox<Eigen::Vector3f> bounding_box;

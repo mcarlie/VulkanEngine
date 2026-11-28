@@ -220,7 +220,11 @@ VulkanEngine::OBJMesh::OBJMesh(
     std::filesystem::path obj_file, std::filesystem::path mtl_path,
     const std::shared_ptr<Shader>
         _shader)  // TODO(michael) support custom shader.
-    : SceneObject(), graphics_pipeline_updated(false), bounding_box() {
+    : SceneObject(),
+      graphics_pipeline_updated(false),
+      point_light_position(Eigen::Vector3f::Zero()),
+      point_light_enabled(false),
+      bounding_box() {
   std::error_code obj_file_error;
   if (!std::filesystem::exists(obj_file, obj_file_error)) {
     std::cerr << "Provided obj path " + (obj_file.string()) +
@@ -264,11 +268,19 @@ const BoundingBox<Eigen::Vector3f>& VulkanEngine::OBJMesh::getBoundingBox()
   return bounding_box;
 }
 
+void VulkanEngine::OBJMesh::setPointLight(const Eigen::Vector3f& position,
+                                          bool enabled) {
+  point_light_position = position;
+  point_light_enabled = enabled;
+}
+
 void VulkanEngine::OBJMesh::update(std::shared_ptr<SceneState> scene_state) {
   MvpUbo ubo_data;
   ubo_data.projection = scene_state->getProjectionMatrix();
   ubo_data.view = scene_state->getViewMatrix();
   ubo_data.model = scene_state->getTotalTransform();
+  ubo_data.point_light_position_enabled.head<3>() = point_light_position;
+  ubo_data.point_light_position_enabled.w() = point_light_enabled ? 1.0f : 0.0f;
 
   for (auto& ub : mvp_buffers) {
     ub->updateBuffer(&ubo_data, sizeof(ubo_data));
@@ -552,6 +564,7 @@ const std::string VulkanEngine::OBJMesh::getVertexShaderString() const {
       << "  mat4 model;\n"
       << "  mat4 view;\n"
       << "  mat4 proj;\n"
+      << "  vec4 pointLightPositionEnabled;\n"
       << "} ubo;\n"
       << "layout(location = 0) in vec3 inPosition;\n"
       << "layout(location = 0) out vec3 outCameraPosition;\n"
@@ -560,6 +573,7 @@ const std::string VulkanEngine::OBJMesh::getVertexShaderString() const {
       << "layout(location = 2) out vec3 outNormal;\n"
       << "layout(location = 2) in vec2 inTexcoords;\n"
       << "layout(location = 3) out vec2 outTexcoords;\n"
+      << "layout(location = 4) out vec4 outPointLightPositionEnabled;\n"
 
       << "out gl_PerVertex {\n"
       << "  vec4 gl_Position;\n"
@@ -572,6 +586,7 @@ const std::string VulkanEngine::OBJMesh::getVertexShaderString() const {
       << "  outNormal = normalize(mat3(transpose(inverse(ubo.model))) * "
          "inNormal);\n"
       << "  outTexcoords = inTexcoords;\n"
+      << "  outPointLightPositionEnabled = ubo.pointLightPositionEnabled;\n"
       << "}\n";
 
   return return_string.str();
@@ -588,6 +603,7 @@ const std::string VulkanEngine::OBJMesh::getFragmentShaderString(
                 << "layout(location = 1) in vec3 inFragWorldPosition;\n"
                 << "layout(location = 2) in vec3 inNormal;\n"
                 << "layout(location = 3) in vec2 inTexcoords;\n"
+                << "layout(location = 4) in vec4 inPointLightPositionEnabled;\n"
                 << "layout(location = 0) out vec4 outColor;\n";
 
   if (has_texture) {
@@ -615,7 +631,23 @@ const std::string VulkanEngine::OBJMesh::getFragmentShaderString(
       << "  vec3 viewDir = normalize(inCameraPosition - inFragWorldPosition);"
       << "  float spec = pow(max(dot(viewDir, reflectDir), 0.0), 64);\n"
       << "  vec4 specular = material.specular * spec;\n"
-      << "  outColor = (material.ambient + diffuse + specular) * texColor;\n"
+      << "  vec4 pointLight = vec4(0.0);\n"
+      << "  if (inPointLightPositionEnabled.w > 0.5) {\n"
+      << "    vec3 toPointLight = inPointLightPositionEnabled.xyz - "
+         "inFragWorldPosition;\n"
+      << "    float lightDistance = length(toPointLight);\n"
+      << "    vec3 pointLightDir = normalize(toPointLight);\n"
+      << "    float pointDiff = max(dot(inNormal, pointLightDir), 0.0);\n"
+      << "    vec3 pointReflectDir = reflect(-pointLightDir, inNormal);\n"
+      << "    float pointSpec = pow(max(dot(viewDir, pointReflectDir), 0.0), "
+         "64);\n"
+      << "    float attenuation = 1.0 / (1.0 + 0.09 * lightDistance + "
+         "0.032 * lightDistance * lightDistance);\n"
+      << "    pointLight = (material.diffuse * pointDiff + "
+         "material.specular * pointSpec) * attenuation;\n"
+      << "  }\n"
+      << "  outColor = (material.ambient + diffuse + specular + pointLight) * "
+         "texColor;\n"
       << "}\n";
 
   return return_string.str();
