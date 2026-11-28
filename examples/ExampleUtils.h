@@ -125,8 +125,7 @@ class CameraModeController {
 
     const Eigen::Vector2d mouse_delta =
         mouse_position - previous_mouse_position;
-    const Eigen::Vector3f position =
-        camera->getTransform().block<3, 1>(0, 3);
+    const Eigen::Vector3f position = camera->getTransform().block<3, 1>(0, 3);
     Eigen::Vector3f forward = camera->getLookAt() - position;
     if (forward.squaredNorm() < 1e-8f) {
       forward = Eigen::Vector3f(0.0f, 0.0f, -1.0f);
@@ -152,16 +151,15 @@ class CameraModeController {
     const float target_pitch = std::clamp(
         current_pitch - static_cast<float>(mouse_delta.y()) * mouse_sensitivity,
         -max_pitch, max_pitch);
-    forward = Eigen::AngleAxisf(target_pitch - current_pitch, right) *
-              yawed_forward;
+    forward =
+        Eigen::AngleAxisf(target_pitch - current_pitch, right) * yawed_forward;
     camera->setLookAt(position + forward);
   }
 
   void updateMovement(
       std::shared_ptr<VulkanEngine::KeyboardInput> keyboard_input,
       std::shared_ptr<VulkanEngine::Camera> camera, float delta_seconds) {
-    const Eigen::Vector3f position =
-        camera->getTransform().block<3, 1>(0, 3);
+    const Eigen::Vector3f position = camera->getTransform().block<3, 1>(0, 3);
     Eigen::Vector3f forward = camera->getLookAt() - position;
     if (forward.squaredNorm() < 1e-8f) {
       forward = Eigen::Vector3f(0.0f, 0.0f, -1.0f);

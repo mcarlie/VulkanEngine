@@ -476,10 +476,9 @@ void VulkanEngine::OBJMesh::loadOBJ(const char* obj_path,
 
   std::vector<DecodedTexture> decoded_textures(texture_names.size());
   if (!texture_names.empty()) {
-    const size_t texture_thread_count =
-        std::min(texture_names.size(),
-                 static_cast<size_t>(
-                     std::max(1u, std::thread::hardware_concurrency())));
+    const size_t texture_thread_count = std::min(
+        texture_names.size(),
+        static_cast<size_t>(std::max(1u, std::thread::hardware_concurrency())));
     const size_t texture_chunk_size =
         (texture_names.size() + texture_thread_count - 1) /
         texture_thread_count;
@@ -488,30 +487,28 @@ void VulkanEngine::OBJMesh::loadOBJ(const char* obj_path,
     for (size_t thread_index = 0; thread_index < texture_thread_count;
          ++thread_index) {
       const size_t start = thread_index * texture_chunk_size;
-      const size_t end = std::min(start + texture_chunk_size,
-                                  texture_names.size());
-      texture_futures.push_back(std::async(
-          std::launch::async, [&, start, end] {
-            for (size_t i = start; i < end; ++i) {
-              auto& decoded = decoded_textures[i];
-              decoded.name = texture_names[i];
+      const size_t end =
+          std::min(start + texture_chunk_size, texture_names.size());
+      texture_futures.push_back(std::async(std::launch::async, [&, start, end] {
+        for (size_t i = start; i < end; ++i) {
+          auto& decoded = decoded_textures[i];
+          decoded.name = texture_names[i];
 
-              const std::string texture_path =
-                  std::string(mtl_path) + decoded.name;
-              std::unique_ptr<unsigned char, decltype(&stbi_image_free)>
-                  image_data(stbi_load(texture_path.c_str(), &decoded.width,
-                                       &decoded.height, nullptr, 4),
-                             &stbi_image_free);
-              if (!image_data) {
-                continue;
-              }
+          const std::string texture_path = std::string(mtl_path) + decoded.name;
+          std::unique_ptr<unsigned char, decltype(&stbi_image_free)> image_data(
+              stbi_load(texture_path.c_str(), &decoded.width, &decoded.height,
+                        nullptr, 4),
+              &stbi_image_free);
+          if (!image_data) {
+            continue;
+          }
 
-              const size_t image_size =
-                  static_cast<size_t>(decoded.width) * decoded.height * 4;
-              decoded.pixels.assign(image_data.get(),
-                                    image_data.get() + image_size);
-            }
-          }));
+          const size_t image_size =
+              static_cast<size_t>(decoded.width) * decoded.height * 4;
+          decoded.pixels.assign(image_data.get(),
+                                image_data.get() + image_size);
+        }
+      }));
     }
 
     for (auto& future : texture_futures) {
@@ -522,17 +519,16 @@ void VulkanEngine::OBJMesh::loadOBJ(const char* obj_path,
   std::thread compute_bbox_thread(computeBoundingBox, std::ref(meshes),
                                   std::ref(bounding_box));
 
-  using RGBATexture2D1S =
-      VulkanEngine::StagedBuffer<VulkanEngine::ShaderImage<
-          vk::Format::eR8G8B8A8Unorm, vk::ImageType::e2D,
-          vk::ImageTiling::eOptimal, vk::SampleCountFlagBits::e1>>;
+  using RGBATexture2D1S = VulkanEngine::StagedBuffer<VulkanEngine::ShaderImage<
+      vk::Format::eR8G8B8A8Unorm, vk::ImageType::e2D, vk::ImageTiling::eOptimal,
+      vk::SampleCountFlagBits::e1>>;
 
   VulkanEngine::SingleUsageCommandBuffer texture_command_buffer;
   bool texture_command_buffer_started = false;
   for (const auto& decoded : decoded_textures) {
     if (decoded.pixels.empty()) {
-      std::cerr << "OBJMesh texture: " << decoded.name
-                << " could not be loaded" << std::endl;
+      std::cerr << "OBJMesh texture: " << decoded.name << " could not be loaded"
+                << std::endl;
       continue;
     }
 
@@ -601,8 +597,7 @@ void VulkanEngine::OBJMesh::loadOBJ(const char* obj_path,
       const auto texture_it =
           textures.find(materials[material_id].diffuse_texname);
       if (texture_it != textures.end()) {
-        texture = std::static_pointer_cast<RGBATexture2D1S>(
-            texture_it->second);
+        texture = std::static_pointer_cast<RGBATexture2D1S>(texture_it->second);
       }
     }
 

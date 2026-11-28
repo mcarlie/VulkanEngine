@@ -145,8 +145,7 @@ int main(int argc, char** argv) {
   bool f_key_down = false;
   while (!window->shouldClose()) {
     if (keyboard_input.get()) {
-      const auto f_key_status =
-          keyboard_input->getLastKeyStatus(GLFW_KEY_F);
+      const auto f_key_status = keyboard_input->getLastKeyStatus(GLFW_KEY_F);
       const bool f_key_is_down =
           f_key_status == VulkanEngine::KeyboardInput::PRESSED ||
           f_key_status == VulkanEngine::KeyboardInput::REPEAT;
@@ -203,8 +202,7 @@ int main(int argc, char** argv) {
         if (!first_person_enabled) {
           const auto scroll_offset_2d = mouse_input->getScrollOffset();
           if (scroll_offset_2d.y() != 0.0) {
-            Eigen::Vector3f position =
-                camera->getTransform().block<3, 1>(0, 3);
+            Eigen::Vector3f position = camera->getTransform().block<3, 1>(0, 3);
             Eigen::Vector3f look_at = camera->getLookAt();
             Eigen::Vector3f direction = (look_at - position).normalized();
             float zoom_speed = 0.1f;

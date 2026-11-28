@@ -189,8 +189,7 @@ bool VulkanEngine::VulkanManager::recreateSwapchain() {
   swapchain.reset();
   default_render_pass.reset();
   default_render_pass.reset(new RenderPass(width, height));
-  swapchain.reset(
-      new Swapchain(frames_in_flight, window, default_render_pass));
+  swapchain.reset(new Swapchain(frames_in_flight, window, default_render_pass));
   current_frame = 0;
   return true;
 }

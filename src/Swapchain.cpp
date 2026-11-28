@@ -136,10 +136,10 @@ bool VulkanEngine::Swapchain::acquireNextImage() {
   auto vk_device = vulkan_manager.getDevice()->getVkDevice();
 
   const uint64_t current_frame = vulkan_manager.getCurrentFrame();
-  auto fence_wait_result = vk_device.waitForFences(
-      static_cast<uint32_t>(vk_in_flight_fences.size()),
-      vk_in_flight_fences.data(), VK_TRUE,
-      std::numeric_limits<uint64_t>::max());
+  auto fence_wait_result =
+      vk_device.waitForFences(static_cast<uint32_t>(vk_in_flight_fences.size()),
+                              vk_in_flight_fences.data(), VK_TRUE,
+                              std::numeric_limits<uint64_t>::max());
   if (fence_wait_result != vk::Result::eSuccess) {
     throw std::runtime_error("Failed to wait for frame fence!");
   }
