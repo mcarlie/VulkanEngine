@@ -101,12 +101,12 @@ void VulkanEngine::GraphicsPipeline::createGraphicsPipeline(
           .setColorWriteMask(
               vk::ColorComponentFlagBits::eR | vk::ColorComponentFlagBits::eG |
               vk::ColorComponentFlagBits::eB | vk::ColorComponentFlagBits::eA)
-          .setBlendEnable(VK_FALSE)
-          .setSrcColorBlendFactor(vk::BlendFactor::eOne)
-          .setDstColorBlendFactor(vk::BlendFactor::eZero)
+          .setBlendEnable(VK_TRUE)
+          .setSrcColorBlendFactor(vk::BlendFactor::eSrcAlpha)
+          .setDstColorBlendFactor(vk::BlendFactor::eOneMinusSrcAlpha)
           .setColorBlendOp(vk::BlendOp::eAdd)
           .setSrcAlphaBlendFactor(vk::BlendFactor::eOne)
-          .setDstAlphaBlendFactor(vk::BlendFactor::eZero)
+          .setDstAlphaBlendFactor(vk::BlendFactor::eOneMinusSrcAlpha)
           .setAlphaBlendOp(vk::BlendOp::eAdd);
 
   auto colorblend_info = vk::PipelineColorBlendStateCreateInfo()

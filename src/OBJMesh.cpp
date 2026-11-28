@@ -423,8 +423,10 @@ void VulkanEngine::OBJMesh::loadOBJ(const char* obj_path,
 
   meshes.resize(shapes.size());
 
-  std::vector<std::string> texture_names;
-  std::unordered_set<std::string> unique_texture_names;
+  std::vector<std::string> diffuse_texture_names;
+  std::vector<std::string> alpha_texture_names;
+  std::unordered_set<std::string> unique_diffuse_texture_names;
+  std::unordered_set<std::string> unique_alpha_texture_names;
   for (const auto& shape : shapes) {
     if (shape.mesh.material_ids.empty()) {
       continue;
@@ -436,11 +438,27 @@ void VulkanEngine::OBJMesh::loadOBJ(const char* obj_path,
       continue;
     }
 
-    const auto& texture_name = materials[material_id].diffuse_texname;
-    if (!texture_name.empty() &&
-        unique_texture_names.insert(texture_name).second) {
-      texture_names.push_back(texture_name);
+    const auto& material = materials[material_id];
+    if (!material.diffuse_texname.empty() &&
+        unique_diffuse_texture_names.insert(material.diffuse_texname).second) {
+      diffuse_texture_names.push_back(material.diffuse_texname);
     }
+    if (!material.alpha_texname.empty() &&
+        unique_alpha_texture_names.insert(material.alpha_texname).second) {
+      alpha_texture_names.push_back(material.alpha_texname);
+    }
+  }
+
+  struct TextureRequest {
+    std::string name;
+    bool is_alpha;
+  };
+  std::vector<TextureRequest> texture_requests;
+  for (const auto& texture_name : diffuse_texture_names) {
+    texture_requests.push_back({texture_name, false});
+  }
+  for (const auto& texture_name : alpha_texture_names) {
+    texture_requests.push_back({texture_name, true});
   }
 
   const size_t num_threads = std::min(
@@ -469,18 +487,19 @@ void VulkanEngine::OBJMesh::loadOBJ(const char* obj_path,
 
   struct DecodedTexture {
     std::string name;
+    bool is_alpha = false;
     int width = 0;
     int height = 0;
     std::vector<unsigned char> pixels;
   };
 
-  std::vector<DecodedTexture> decoded_textures(texture_names.size());
-  if (!texture_names.empty()) {
+  std::vector<DecodedTexture> decoded_textures(texture_requests.size());
+  if (!texture_requests.empty()) {
     const size_t texture_thread_count = std::min(
-        texture_names.size(),
+        texture_requests.size(),
         static_cast<size_t>(std::max(1u, std::thread::hardware_concurrency())));
     const size_t texture_chunk_size =
-        (texture_names.size() + texture_thread_count - 1) /
+        (texture_requests.size() + texture_thread_count - 1) /
         texture_thread_count;
     std::vector<std::future<void>> texture_futures;
 
@@ -488,11 +507,12 @@ void VulkanEngine::OBJMesh::loadOBJ(const char* obj_path,
          ++thread_index) {
       const size_t start = thread_index * texture_chunk_size;
       const size_t end =
-          std::min(start + texture_chunk_size, texture_names.size());
+          std::min(start + texture_chunk_size, texture_requests.size());
       texture_futures.push_back(std::async(std::launch::async, [&, start, end] {
         for (size_t i = start; i < end; ++i) {
           auto& decoded = decoded_textures[i];
-          decoded.name = texture_names[i];
+          decoded.name = texture_requests[i].name;
+          decoded.is_alpha = texture_requests[i].is_alpha;
 
           const std::string texture_path = std::string(mtl_path) + decoded.name;
           std::unique_ptr<unsigned char, decltype(&stbi_image_free)> image_data(
@@ -544,14 +564,18 @@ void VulkanEngine::OBJMesh::loadOBJ(const char* obj_path,
             vk::ImageUsageFlagBits::eSampled,
         VMA_MEMORY_USAGE_GPU_ONLY, static_cast<uint32_t>(decoded.width),
         static_cast<uint32_t>(decoded.height), 1, sizeof(unsigned char) * 4, 1,
-        1, vk::DescriptorType::eCombinedImageSampler,
+        decoded.is_alpha ? 2 : 1, vk::DescriptorType::eCombinedImageSampler,
         vk::ShaderStageFlagBits::eFragment);
     texture->setImageData(decoded.pixels.data());
     texture->createImageView(vk::ImageViewType::e2D,
                              vk::ImageAspectFlagBits::eColor);
     texture->createSampler();
     texture->transferBuffer(texture_command_buffer.single_use_command_buffer);
-    textures[decoded.name] = texture;
+    if (decoded.is_alpha) {
+      alpha_textures[decoded.name] = texture;
+    } else {
+      textures[decoded.name] = texture;
+    }
     std::cout << "Loaded texture: " << decoded.name << std::endl;
   }
   if (texture_command_buffer_started) {
@@ -567,7 +591,7 @@ void VulkanEngine::OBJMesh::loadOBJ(const char* obj_path,
     if (material_id == -1) {
       for (auto& material_buffer_list : material_buffers) {
         auto material_buffer = std::shared_ptr<UniformBuffer<Material>>(
-            new VulkanEngine::UniformBuffer<Material>(2));
+            new VulkanEngine::UniformBuffer<Material>(3));
         Material material_data;
         material_buffer->updateBuffer(&material_data, sizeof(material_data));
         material_buffer_list.push_back(material_buffer);
@@ -575,7 +599,7 @@ void VulkanEngine::OBJMesh::loadOBJ(const char* obj_path,
     } else {
       for (auto& material_buffer_list : material_buffers) {
         auto material_buffer = std::shared_ptr<UniformBuffer<Material>>(
-            new VulkanEngine::UniformBuffer<Material>(2));
+            new VulkanEngine::UniformBuffer<Material>(3));
         Material material_data;
         material_data.ambient[0] = materials[material_id].ambient[0];
         material_data.ambient[1] = materials[material_id].ambient[1];
@@ -583,7 +607,23 @@ void VulkanEngine::OBJMesh::loadOBJ(const char* obj_path,
         material_data.diffuse[0] = materials[material_id].diffuse[0];
         material_data.diffuse[1] = materials[material_id].diffuse[1];
         material_data.diffuse[2] = materials[material_id].diffuse[2];
-        if (!materials[material_id].diffuse_texname.empty() &&
+        material_data.diffuse[3] = materials[material_id].dissolve;
+        const bool is_transparent_glass =
+            materials[material_id].illum >= 4 &&
+            materials[material_id].diffuse[0] == 0.0f &&
+            materials[material_id].diffuse[1] == 0.0f &&
+            materials[material_id].diffuse[2] == 0.0f;
+        if (is_transparent_glass) {
+          for (size_t color_channel = 0; color_channel < 3; ++color_channel) {
+            material_data.ambient[color_channel] =
+                std::max(material_data.ambient[color_channel],
+                         materials[material_id].specular[color_channel]);
+          }
+          // Approximate glass transmission; this renderer has no refraction.
+          material_data.diffuse[3] *= 0.2f;
+        }
+        if ((!materials[material_id].diffuse_texname.empty() ||
+             !materials[material_id].alpha_texname.empty()) &&
             material_data.diffuse[0] == 0.0f &&
             material_data.diffuse[1] == 0.0f &&
             material_data.diffuse[2] == 0.0f) {
@@ -600,21 +640,29 @@ void VulkanEngine::OBJMesh::loadOBJ(const char* obj_path,
     }
 
     std::shared_ptr<RGBATexture2D1S> texture;
+    std::shared_ptr<RGBATexture2D1S> alpha_texture;
 
-    if (material_id != -1 && materials[material_id].diffuse_texname != "") {
+    if (material_id != -1) {
       const auto texture_it =
           textures.find(materials[material_id].diffuse_texname);
       if (texture_it != textures.end()) {
         texture = std::static_pointer_cast<RGBATexture2D1S>(texture_it->second);
+      }
+      const auto alpha_texture_it =
+          alpha_textures.find(materials[material_id].alpha_texname);
+      if (alpha_texture_it != alpha_textures.end()) {
+        alpha_texture =
+            std::static_pointer_cast<RGBATexture2D1S>(alpha_texture_it->second);
       }
     }
 
     std::shared_ptr<Shader> shader;
     std::shared_ptr<ShaderModule> vertex_shader(new ShaderModule(
         getVertexShaderString(), false, vk::ShaderStageFlagBits::eVertex));
-    std::shared_ptr<ShaderModule> fragment_shader(
-        new ShaderModule(getFragmentShaderString(texture.get() != nullptr),
-                         false, vk::ShaderStageFlagBits::eFragment));
+    std::shared_ptr<ShaderModule> fragment_shader(new ShaderModule(
+        getFragmentShaderString(texture.get() != nullptr,
+                                alpha_texture.get() != nullptr),
+        false, vk::ShaderStageFlagBits::eFragment));
     shader.reset(new Shader({fragment_shader, vertex_shader}));
 
     std::vector<std::vector<std::shared_ptr<Descriptor>>> descriptors;
@@ -623,6 +671,9 @@ void VulkanEngine::OBJMesh::loadOBJ(const char* obj_path,
       std::vector<std::shared_ptr<Descriptor>> frame_descriptors;
       if (texture.get() != nullptr) {
         frame_descriptors.push_back(texture);
+      }
+      if (alpha_texture.get() != nullptr) {
+        frame_descriptors.push_back(alpha_texture);
       }
       frame_descriptors.push_back(mvp_buffers[j]);
       frame_descriptors.push_back(material_buffers[j].back());
@@ -680,7 +731,7 @@ const std::string VulkanEngine::OBJMesh::getVertexShaderString() const {
 }
 
 const std::string VulkanEngine::OBJMesh::getFragmentShaderString(
-    bool has_texture) const {
+    bool has_texture, bool has_alpha_texture) const {
   std::stringstream return_string;
 
   return_string << "#version 450\n"
@@ -696,8 +747,11 @@ const std::string VulkanEngine::OBJMesh::getFragmentShaderString(
   if (has_texture) {
     return_string << "layout(binding = 1) uniform sampler2D texSampler;\n";
   }
+  if (has_alpha_texture) {
+    return_string << "layout(binding = 2) uniform sampler2D alphaSampler;\n";
+  }
 
-  return_string << "layout(std140, set = 0, binding = 2) uniform Material {\n"
+  return_string << "layout(std140, set = 0, binding = 3) uniform Material {\n"
                 << "  vec4 ambient;\n"
                 << "  vec4 diffuse;\n"
                 << "  vec4 specular;\n"
@@ -709,7 +763,12 @@ const std::string VulkanEngine::OBJMesh::getFragmentShaderString(
   } else {
     return_string << "  vec4 texColor = vec4(1.0);\n";
   }
+  return_string << "  float alpha = texColor.a * material.diffuse.a;\n";
+  if (has_alpha_texture) {
+    return_string << "  alpha *= texture(alphaSampler, inTexcoords).r;\n";
+  }
   return_string
+      << "  if (alpha <= 0.001) discard;\n"
       << "  vec3 lightDir = normalize(vec3(0.0, 1.0, 1.0));\n"
       << "  float diff = max(dot(inNormal, lightDir), 0.05); // Lambertian "
          "reflection\n"
@@ -733,8 +792,9 @@ const std::string VulkanEngine::OBJMesh::getFragmentShaderString(
       << "    pointLight = (material.diffuse * pointDiff + "
          "material.specular * pointSpec) * attenuation;\n"
       << "  }\n"
-      << "  outColor = (material.ambient + diffuse + specular + pointLight) * "
-         "texColor;\n"
+      << "  vec3 color = (material.ambient.rgb + diffuse.rgb + "
+         "specular.rgb + pointLight.rgb) * texColor.rgb;\n"
+      << "  outColor = vec4(color, alpha);\n"
       << "}\n";
 
   return return_string.str();

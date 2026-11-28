@@ -24,9 +24,13 @@
 #include <VulkanEngine/VulkanManager.h>
 #include <gtest/gtest.h>
 
+#include <array>
+#include <cstdio>
+#include <fstream>
 #include <iostream>
 #include <memory>
 #include <string>
+#include <vector>
 
 class EngineIntegrationTests : public ::testing::Test {
  protected:
@@ -127,4 +131,71 @@ TEST_F(EngineIntegrationTests, CreateOBJMeshCapsule) {
               std::string::npos);
   ASSERT_NE(cout_buffer.str().find("Loaded texture: capsule0.jpg"),
             std::string::npos);
+}
+
+TEST_F(EngineIntegrationTests, CreateOBJMeshWithAlphaTexture) {
+  const std::string obj_path = "alpha_texture_test.obj";
+  const std::string mtl_path = "alpha_texture_test.mtl";
+  const std::string texture_path = "alpha_texture_test.tga";
+
+  {
+    std::ofstream obj_file(obj_path);
+    obj_file << "mtllib alpha_texture_test.mtl\n"
+                "o triangle\n"
+                "v -0.5 -0.5 0\n"
+                "v 0.5 -0.5 0\n"
+                "v 0 0.5 0\n"
+                "vt 0 0\n"
+                "vt 1 0\n"
+                "vt 0.5 1\n"
+                "vn 0 0 1\n"
+                "usemtl alpha\n"
+                "f 1/1/1 2/2/1 3/3/1\n";
+  }
+  {
+    std::ofstream mtl_file(mtl_path);
+    mtl_file << "newmtl alpha\n"
+                "Ns 5000\n"
+                "Ni 1.2\n"
+                "Tf 0.03 0.05 0.04\n"
+                "illum 7\n"
+                "Ka 0 0 0\n"
+                "Kd 0 0 0\n"
+                "Ks 0.4 0.4 0.4\n"
+                "map_Kd alpha_texture_test.tga\n"
+                "map_d alpha_texture_test.tga\n";
+  }
+  {
+    const std::array<unsigned char, 34> tga = {
+        0,   0,   2,   0,   0,   0,   0,   0,   0,   0,   0,   0,
+        2,   0,   2,   0,   32,  8,   255, 255, 255, 128, 255, 255,
+        255, 128, 255, 255, 255, 128, 255, 255, 255, 128};
+    std::ofstream texture_file(texture_path, std::ios::binary);
+    texture_file.write(reinterpret_cast<const char*>(tga.data()), tga.size());
+  }
+
+  auto obj_mesh = std::make_shared<VulkanEngine::OBJMesh>(obj_path, mtl_path);
+  auto scene = std::make_shared<VulkanEngine::Scene>(
+      std::vector<std::shared_ptr<VulkanEngine::Window>>{window});
+  auto camera = std::make_shared<VulkanEngine::Camera>(
+      Eigen::Vector3f(0.0f, 0.0f, 0.1f), Eigen::Vector3f(0.0f, 1.0f, 0.0f),
+      0.1f, 10.0f, 45.0f, window->getFramebufferWidth(),
+      window->getFramebufferHeight());
+  scene->addChildren({camera, obj_mesh});
+
+  scene->update();
+  vulkan_manager->drawImage();
+
+  const auto output = cout_buffer.str();
+  const auto loaded_texture =
+      output.find("Loaded texture: alpha_texture_test.tga");
+  const auto loaded_alpha_texture =
+      output.find("Loaded texture: alpha_texture_test.tga", loaded_texture + 1);
+
+  std::remove(obj_path.c_str());
+  std::remove(mtl_path.c_str());
+  std::remove(texture_path.c_str());
+
+  ASSERT_NE(loaded_texture, std::string::npos) << output;
+  ASSERT_NE(loaded_alpha_texture, std::string::npos) << output;
 }

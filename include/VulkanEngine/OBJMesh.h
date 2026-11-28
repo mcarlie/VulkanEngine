@@ -51,7 +51,7 @@ class OBJMesh : public SceneObject {
 
   struct Material {
     std::array<float, 4> ambient = {0.8, 0.8, 0.8, 0.0};
-    std::array<float, 4> diffuse = {1.0, 1.0, 1.0, 0.0};
+    std::array<float, 4> diffuse = {1.0, 1.0, 1.0, 1.0};
     std::array<float, 4> specular = {1.0, 1.0, 1.0, 0.0};
   };
 
@@ -69,8 +69,10 @@ class OBJMesh : public SceneObject {
   const std::string getVertexShaderString() const;
 
   /// \return Auto generated fragment shader for this OBJMesh.
-  /// \param has_tex_coords Set to true if the obj has texture coordinates.
-  const std::string getFragmentShaderString(bool has_texture) const;
+  /// \param has_texture Set to true if the material has a diffuse texture.
+  /// \param has_alpha_texture Set to true if the material has an alpha texture.
+  const std::string getFragmentShaderString(bool has_texture,
+                                            bool has_alpha_texture) const;
 
   /// Meshes composing this OBJMesh.
   std::vector<std::shared_ptr<MeshBase>> meshes;
@@ -88,6 +90,9 @@ class OBJMesh : public SceneObject {
 
   /// Textures belonging to this mesh.
   std::unordered_map<std::string, std::shared_ptr<Descriptor>> textures;
+
+  /// Alpha textures belonging to this mesh.
+  std::unordered_map<std::string, std::shared_ptr<Descriptor>> alpha_textures;
 
   /// True if the graphics pipeline has been updated.
   bool graphics_pipeline_updated;
