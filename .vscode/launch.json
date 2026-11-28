@@ -2,10 +2,10 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "Run SimpleScene (Release)",
+      "name": "Run OBJViewer (Release)",
       "type": "cppvsdbg",
       "request": "launch",
-      "program": "${workspaceFolder}/build/examples/Release/SimpleScene.exe",
+      "program": "${workspaceFolder}/build/examples/Release/OBJViewer.exe",
       "args": [],
       "stopAtEntry": false,
       "cwd": "${workspaceFolder}",
@@ -14,10 +14,10 @@
       "preLaunchTask": "Build Release"
     },
     {
-      "name": "Run SimpleScene (Debug)",
+      "name": "Run OBJViewer (Debug)",
       "type": "cppvsdbg",
       "request": "launch",
-      "program": "${workspaceFolder}/build/examples/Debug/SimpleScene.exe",
+      "program": "${workspaceFolder}/build/examples/Debug/OBJViewer.exe",
       "args": [],
       "stopAtEntry": false,
       "cwd": "${workspaceFolder}",

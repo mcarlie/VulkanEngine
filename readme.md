@@ -72,10 +72,10 @@ cmake --build build
 </break>
 
 ## Run
-There is an example SimpleScene which demontrates how to use the API.
+OBJViewer demonstrates loading and rendering an OBJ file with the API.
 
 ```
-./build/examples/SimpleScene --obj assets/bunny.obj
+./build/examples/OBJViewer --obj assets/bunny.obj
 ```
 
 Use the `--obj` option to specify the obj file and `--mtl` to specify the mtl file (if it's not in the same directory).

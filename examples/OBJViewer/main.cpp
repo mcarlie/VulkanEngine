@@ -37,7 +37,7 @@
 #include <vector>
 
 cxxopts::ParseResult setupProgramOptions(int argc, char** argv) {
-  cxxopts::Options options("SimpleScene",
+  cxxopts::Options options("OBJViewer",
                            "Load an OBJ file and render using VulkanEngine");
   options.add_options()("o,obj", "Path to OBJ file",
                         cxxopts::value<std::string>())(
@@ -61,7 +61,7 @@ int main(int argc, char** argv) {
     window_height = option_result["height"].as<unsigned>();
   }
 
-  std::string title = "SimpleScene";
+  std::string title = "OBJViewer";
 
   // Create the GLFW window.
   auto window = std::make_shared<VulkanEngine::GLFWWindow>(

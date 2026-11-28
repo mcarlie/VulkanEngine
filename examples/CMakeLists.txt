@@ -1,8 +1,8 @@
-# SimpleScene
-file(GLOB EXAMPLES_SOURCES "SimpleScene/*.cpp" "SimpleScene/*.h")
-add_executable(SimpleScene ${EXAMPLES_SOURCES})
-target_include_directories(SimpleScene PRIVATE "${THIRDPARTY_DIR}/cxxopts-2.2.0" "${CMAKE_CURRENT_SOURCE_DIR}")
-target_link_libraries(SimpleScene VulkanEngine)
+# OBJViewer
+file(GLOB EXAMPLES_SOURCES "OBJViewer/*.cpp" "OBJViewer/*.h")
+add_executable(OBJViewer ${EXAMPLES_SOURCES})
+target_include_directories(OBJViewer PRIVATE "${THIRDPARTY_DIR}/cxxopts-2.2.0" "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(OBJViewer VulkanEngine)
 
 # Triangle
 file(GLOB TRIANGLE_SOURCES "Triangle/*.cpp" "Triangle/*.h")

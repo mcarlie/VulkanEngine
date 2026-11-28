@@ -291,7 +291,7 @@ int main() {
         auto rotation = rotation_x * rotation_y;
 
         // Rotate triangle in local space using the same approach as
-        // examples/SimpleScene.
+        // examples/OBJViewer.
         Eigen::Transform<float, 3, Eigen::Affine> transform(
             triangle->getTransform());
         transform = transform.inverse();
