@@ -134,18 +134,26 @@ class CameraModeController {
       forward.normalize();
     }
 
-    float yaw = std::atan2(forward.x(), -forward.z());
-    float pitch = std::asin(std::clamp(forward.y(), -1.0f, 1.0f));
+    const Eigen::Vector3f up = camera->getUpVector().normalized();
     constexpr float mouse_sensitivity = 0.0025f;
     constexpr float max_pitch = 1.55334306f;
-    yaw += static_cast<float>(mouse_delta.x()) * mouse_sensitivity;
-    pitch = std::clamp(
-        pitch - static_cast<float>(mouse_delta.y()) * mouse_sensitivity,
+    Eigen::Vector3f yawed_forward =
+        Eigen::AngleAxisf(
+            -static_cast<float>(mouse_delta.x()) * mouse_sensitivity, up) *
+        forward;
+    Eigen::Vector3f right = yawed_forward.cross(up);
+    if (right.squaredNorm() < 1e-8f) {
+      right = Eigen::Vector3f::UnitX();
+    } else {
+      right.normalize();
+    }
+    const float current_pitch =
+        std::asin(std::clamp(yawed_forward.dot(up), -1.0f, 1.0f));
+    const float target_pitch = std::clamp(
+        current_pitch - static_cast<float>(mouse_delta.y()) * mouse_sensitivity,
         -max_pitch, max_pitch);
-
-    forward = Eigen::Vector3f(std::sin(yaw) * std::cos(pitch),
-                              std::sin(pitch),
-                              -std::cos(yaw) * std::cos(pitch));
+    forward = Eigen::AngleAxisf(target_pitch - current_pitch, right) *
+              yawed_forward;
     camera->setLookAt(position + forward);
   }
 
