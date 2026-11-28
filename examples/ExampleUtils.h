@@ -24,8 +24,11 @@
 #include <GLFW/glfw3.h>
 #include <VulkanEngine/Camera.h>
 #include <VulkanEngine/KeyboardInput.h>
+#include <VulkanEngine/MouseInput.h>
 
 #include <Eigen/Eigen>
+#include <algorithm>
+#include <cmath>
 #include <memory>
 
 /// Move camera based on keyboard input.
@@ -78,5 +81,138 @@ inline void moveCamera(
                                        Eigen::Affine3f(camera->getTransform()))
                            .matrix());
 }
+
+/// Handles the optional first-person camera controls shared by the examples.
+class CameraModeController {
+ public:
+  /// Updates the camera and returns true while first-person mode is active.
+  bool update(std::shared_ptr<VulkanEngine::KeyboardInput> keyboard_input,
+              std::shared_ptr<VulkanEngine::MouseInput> mouse_input,
+              std::shared_ptr<VulkanEngine::Camera> camera,
+              float delta_seconds) {
+    const auto c_key_status = keyboard_input->getLastKeyStatus(GLFW_KEY_C);
+    const bool c_key_is_down =
+        c_key_status == VulkanEngine::KeyboardInput::PRESSED ||
+        c_key_status == VulkanEngine::KeyboardInput::REPEAT;
+    if (c_key_is_down && !c_key_down) {
+      first_person_enabled = !first_person_enabled;
+      previous_mouse_valid = false;
+    }
+    c_key_down = c_key_is_down;
+
+    const Eigen::Vector2d mouse_position = mouse_input->getPosition();
+    if (first_person_enabled) {
+      updateLook(camera, mouse_input, mouse_position);
+      updateMovement(keyboard_input, camera, delta_seconds);
+    }
+    previous_mouse_position = mouse_position;
+    return first_person_enabled;
+  }
+
+ private:
+  void updateLook(std::shared_ptr<VulkanEngine::Camera> camera,
+                  std::shared_ptr<VulkanEngine::MouseInput> mouse_input,
+                  const Eigen::Vector2d& mouse_position) {
+    if (!mouse_input->leftButtonPressed()) {
+      previous_mouse_valid = false;
+      return;
+    }
+    if (!previous_mouse_valid) {
+      previous_mouse_position = mouse_position;
+      previous_mouse_valid = true;
+      return;
+    }
+
+    const Eigen::Vector2d mouse_delta =
+        mouse_position - previous_mouse_position;
+    const Eigen::Vector3f position =
+        camera->getTransform().block<3, 1>(0, 3);
+    Eigen::Vector3f forward = camera->getLookAt() - position;
+    if (forward.squaredNorm() < 1e-8f) {
+      forward = Eigen::Vector3f(0.0f, 0.0f, -1.0f);
+    } else {
+      forward.normalize();
+    }
+
+    float yaw = std::atan2(forward.x(), -forward.z());
+    float pitch = std::asin(std::clamp(forward.y(), -1.0f, 1.0f));
+    constexpr float mouse_sensitivity = 0.0025f;
+    constexpr float max_pitch = 1.55334306f;
+    yaw += static_cast<float>(mouse_delta.x()) * mouse_sensitivity;
+    pitch = std::clamp(
+        pitch - static_cast<float>(mouse_delta.y()) * mouse_sensitivity,
+        -max_pitch, max_pitch);
+
+    forward = Eigen::Vector3f(std::sin(yaw) * std::cos(pitch),
+                              std::sin(pitch),
+                              -std::cos(yaw) * std::cos(pitch));
+    camera->setLookAt(position + forward);
+  }
+
+  void updateMovement(
+      std::shared_ptr<VulkanEngine::KeyboardInput> keyboard_input,
+      std::shared_ptr<VulkanEngine::Camera> camera, float delta_seconds) {
+    const Eigen::Vector3f position =
+        camera->getTransform().block<3, 1>(0, 3);
+    Eigen::Vector3f forward = camera->getLookAt() - position;
+    if (forward.squaredNorm() < 1e-8f) {
+      forward = Eigen::Vector3f(0.0f, 0.0f, -1.0f);
+    } else {
+      forward.normalize();
+    }
+
+    Eigen::Vector3f right = forward.cross(Eigen::Vector3f::UnitY());
+    if (right.squaredNorm() < 1e-8f) {
+      right = Eigen::Vector3f::UnitX();
+    } else {
+      right.normalize();
+    }
+
+    const auto is_down = [&keyboard_input](int key) {
+      const auto status = keyboard_input->getLastKeyStatus(key);
+      return status == VulkanEngine::KeyboardInput::PRESSED ||
+             status == VulkanEngine::KeyboardInput::REPEAT;
+    };
+
+    Eigen::Vector3f movement = Eigen::Vector3f::Zero();
+    if (is_down(GLFW_KEY_W)) {
+      movement += forward;
+    }
+    if (is_down(GLFW_KEY_S)) {
+      movement -= forward;
+    }
+    if (is_down(GLFW_KEY_D)) {
+      movement += right;
+    }
+    if (is_down(GLFW_KEY_A)) {
+      movement -= right;
+    }
+    if (is_down(GLFW_KEY_E)) {
+      movement += Eigen::Vector3f::UnitY();
+    }
+    if (is_down(GLFW_KEY_Q)) {
+      movement -= Eigen::Vector3f::UnitY();
+    }
+
+    if (movement.squaredNorm() == 0.0f) {
+      return;
+    }
+
+    constexpr float movement_speed = 3.0f;
+    const float frame_time = std::clamp(delta_seconds, 0.0f, 0.1f);
+    const Eigen::Vector3f displacement =
+        movement.normalized() * movement_speed * frame_time;
+
+    Eigen::Matrix4f transform = camera->getTransform();
+    transform.block<3, 1>(0, 3) += displacement;
+    camera->setTransform(transform);
+    camera->setLookAt(camera->getLookAt() + displacement);
+  }
+
+  bool first_person_enabled = false;
+  bool c_key_down = false;
+  bool previous_mouse_valid = false;
+  Eigen::Vector2d previous_mouse_position = Eigen::Vector2d::Zero();
+};
 
 #endif  // EXAMPLES_EXAMPLEUTILS_H_

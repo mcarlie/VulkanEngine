@@ -133,6 +133,7 @@ int main(int argc, char** argv) {
   scene->addChildren({camera, obj_mesh});
 
   const auto keyboard_input = window->getKeyboardInput();
+  CameraModeController camera_mode_controller;
 
   auto start_time = std::chrono::steady_clock::now();
   auto frame_rate_start_time = start_time;
@@ -161,6 +162,9 @@ int main(int argc, char** argv) {
         auto current_time = std::chrono::steady_clock::now();
         std::chrono::duration<double> elapsed_seconds =
             current_time - start_time;
+        const bool first_person_enabled = camera_mode_controller.update(
+            keyboard_input, window->getMouseInput(), camera,
+            static_cast<float>(elapsed_seconds.count()));
 
         start_time = std::chrono::steady_clock::now();
 
@@ -182,7 +186,7 @@ int main(int argc, char** argv) {
         const auto& mouse_input = window->getMouseInput();
         const auto mouse_position = mouse_input->getPosition();
 
-        if (mouse_input->leftButtonPressed()) {
+        if (!first_person_enabled && mouse_input->leftButtonPressed()) {
           auto mouse_movement = -(mouse_position - prev_mouse_position) * 0.01;
 
           auto rotation_x =
@@ -196,21 +200,26 @@ int main(int argc, char** argv) {
         }
         prev_mouse_position = mouse_position;
 
-        const auto scroll_offset_2d = mouse_input->getScrollOffset();
-        if (scroll_offset_2d.y() != 0.0) {
-          Eigen::Vector3f position = camera->getTransform().block<3, 1>(0, 3);
-          Eigen::Vector3f look_at = camera->getLookAt();
-          Eigen::Vector3f direction = (look_at - position).normalized();
-          float zoom_speed = 0.1f;
-          float zoom_amount = -scroll_offset_2d.y() * zoom_speed;
-          Eigen::Vector3f new_position = position + direction * zoom_amount;
-          camera->setTransform(
-              Eigen::Affine3f(Eigen::Translation3f(new_position)).matrix());
+        if (!first_person_enabled) {
+          const auto scroll_offset_2d = mouse_input->getScrollOffset();
+          if (scroll_offset_2d.y() != 0.0) {
+            Eigen::Vector3f position =
+                camera->getTransform().block<3, 1>(0, 3);
+            Eigen::Vector3f look_at = camera->getLookAt();
+            Eigen::Vector3f direction = (look_at - position).normalized();
+            float zoom_speed = 0.1f;
+            float zoom_amount = -scroll_offset_2d.y() * zoom_speed;
+            Eigen::Vector3f new_position = position + direction * zoom_amount;
+            camera->setTransform(
+                Eigen::Affine3f(Eigen::Translation3f(new_position)).matrix());
+          }
         }
 
         obj_mesh->setTransform(transform.matrix());
 
-        moveCamera(keyboard_input, camera);
+        if (!first_person_enabled) {
+          moveCamera(keyboard_input, camera);
+        }
       }
     }
 
