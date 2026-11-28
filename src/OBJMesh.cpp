@@ -53,8 +53,8 @@ template <typename IndexType>
 void getShape(const tinyobj::shape_t& shape, const tinyobj::attrib_t& attrib,
               std::vector<std::shared_ptr<VulkanEngine::MeshBase>>& meshes,
               const size_t index) {
-  using Vertex = std::tuple<const Eigen::Vector3f&, const Eigen::Vector3f&,
-                            const Eigen::Vector2f&>;
+  using Vertex =
+      std::tuple<Eigen::Vector3f, Eigen::Vector3f, Eigen::Vector2f>;
   std::unordered_map<Vertex, size_t> unique_vertices;
 
   const auto default_normal = Eigen::Vector3f(0.0f, 0.0f, 0.0f);
