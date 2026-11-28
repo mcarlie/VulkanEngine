@@ -53,8 +53,10 @@ class GraphicsPipeline {
   /// Create the graphics pipeline.
   /// \param mesh The mesh to render.
   /// \param shader The shader to render the mesh with.
+  /// \param depth_write_enabled Whether to write fragment depth.
   void createGraphicsPipeline(const std::shared_ptr<MeshBase> mesh,
-                              const std::shared_ptr<Shader> shader);
+                              const std::shared_ptr<Shader> shader,
+                              bool depth_write_enabled = true);
 
  private:
   /// Internal vulkan instance of the graphics pipeline.

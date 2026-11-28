@@ -82,6 +82,9 @@ class OBJMesh : public SceneObject {
 
   std::vector<std::shared_ptr<GraphicsPipeline>> graphics_pipelines;
 
+  /// True for meshes whose materials require alpha blending.
+  std::vector<bool> transparent_meshes;
+
   /// Model view projection uniform buffers for each frame in flight.
   std::vector<std::shared_ptr<UniformBuffer<MvpUbo>>> mvp_buffers;
 

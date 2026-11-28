@@ -70,8 +70,8 @@ void VulkanEngine::GraphicsPipeline::setCullMode(
 }
 
 void VulkanEngine::GraphicsPipeline::createGraphicsPipeline(
-    const std::shared_ptr<MeshBase> mesh,
-    const std::shared_ptr<Shader> shader) {
+    const std::shared_ptr<MeshBase> mesh, const std::shared_ptr<Shader> shader,
+    bool depth_write_enabled) {
   if (vk_graphics_pipeline) {
     VulkanManager::getInstance().getDevice()->getVkDevice().destroyPipeline(
         vk_graphics_pipeline);
@@ -117,7 +117,7 @@ void VulkanEngine::GraphicsPipeline::createGraphicsPipeline(
   auto depth_stencil_state_create_info =
       vk::PipelineDepthStencilStateCreateInfo()
           .setDepthTestEnable(VK_TRUE)
-          .setDepthWriteEnable(VK_TRUE)
+          .setDepthWriteEnable(depth_write_enabled)
           .setDepthCompareOp(vk::CompareOp::eLess)
           .setDepthBoundsTestEnable(VK_FALSE)
           .setMinDepthBounds(0.0f)

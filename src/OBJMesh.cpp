@@ -316,11 +316,42 @@ void VulkanEngine::OBJMesh::update(std::shared_ptr<SceneState> scene_state) {
                                              static_cast<float>(height), 0.0f,
                                              1.0f);
       graphics_pipelines.back()->setScissor(0, 0, width, height);
-      graphics_pipelines.back()->createGraphicsPipeline(meshes[i], shaders[i]);
+      graphics_pipelines.back()->createGraphicsPipeline(meshes[i], shaders[i],
+                                                        !transparent_meshes[i]);
     }
   }
   if (window.get() != nullptr) {
+    std::vector<size_t> draw_order;
+    draw_order.reserve(meshes.size());
     for (size_t i = 0; i < meshes.size(); ++i) {
+      if (!transparent_meshes[i]) {
+        draw_order.push_back(i);
+      }
+    }
+
+    std::vector<std::pair<float, size_t>> transparent_order;
+    transparent_order.reserve(meshes.size() - draw_order.size());
+    for (size_t i = 0; i < meshes.size(); ++i) {
+      if (!transparent_meshes[i]) {
+        continue;
+      }
+
+      const auto& mesh_bounds = meshes[i]->getBoundingBox<Eigen::Vector3f>();
+      const Eigen::Vector3f center = (mesh_bounds.max + mesh_bounds.min) * 0.5f;
+      const Eigen::Vector4f view_position =
+          ubo_data.view * ubo_data.model *
+          Eigen::Vector4f(center.x(), center.y(), center.z(), 1.0f);
+      transparent_order.emplace_back(view_position.z(), i);
+    }
+
+    std::stable_sort(
+        transparent_order.begin(), transparent_order.end(),
+        [](const auto& lhs, const auto& rhs) { return lhs.first < rhs.first; });
+    for (const auto& transparent_mesh : transparent_order) {
+      draw_order.push_back(transparent_mesh.second);
+    }
+
+    for (const size_t i : draw_order) {
       graphics_pipelines[i]->bindPipeline();
 
       auto current_command_buffer = vulkan_manager.getCurrentCommandBuffer();
@@ -545,11 +576,22 @@ void VulkanEngine::OBJMesh::loadOBJ(const char* obj_path,
 
   VulkanEngine::SingleUsageCommandBuffer texture_command_buffer;
   bool texture_command_buffer_started = false;
+  std::unordered_set<std::string> diffuse_alpha_texture_names;
   for (const auto& decoded : decoded_textures) {
     if (decoded.pixels.empty()) {
       std::cerr << "OBJMesh texture: " << decoded.name << " could not be loaded"
                 << std::endl;
       continue;
+    }
+
+    if (!decoded.is_alpha) {
+      for (size_t alpha_index = 3; alpha_index < decoded.pixels.size();
+           alpha_index += 4) {
+        if (decoded.pixels[alpha_index] < 255) {
+          diffuse_alpha_texture_names.insert(decoded.name);
+          break;
+        }
+      }
     }
 
     if (!texture_command_buffer_started) {
@@ -584,6 +626,7 @@ void VulkanEngine::OBJMesh::loadOBJ(const char* obj_path,
 
   std::cout << "Processing materials..." << std::endl;
 
+  transparent_meshes.resize(shapes.size(), false);
   for (auto i = 0; i < shapes.size(); ++i) {
     int material_id =
         shapes[i]
@@ -597,6 +640,16 @@ void VulkanEngine::OBJMesh::loadOBJ(const char* obj_path,
         material_buffer_list.push_back(material_buffer);
       }
     } else {
+      const auto& source_material = materials[material_id];
+      const bool uses_transparency_illumination =
+          source_material.illum >= 4 && source_material.diffuse[0] == 0.0f &&
+          source_material.diffuse[1] == 0.0f &&
+          source_material.diffuse[2] == 0.0f;
+      transparent_meshes[i] = source_material.dissolve < 1.0f ||
+                              !source_material.alpha_texname.empty() ||
+                              uses_transparency_illumination ||
+                              diffuse_alpha_texture_names.count(
+                                  source_material.diffuse_texname) > 0;
       for (auto& material_buffer_list : material_buffers) {
         auto material_buffer = std::shared_ptr<UniformBuffer<Material>>(
             new VulkanEngine::UniformBuffer<Material>(3));
@@ -608,18 +661,13 @@ void VulkanEngine::OBJMesh::loadOBJ(const char* obj_path,
         material_data.diffuse[1] = materials[material_id].diffuse[1];
         material_data.diffuse[2] = materials[material_id].diffuse[2];
         material_data.diffuse[3] = materials[material_id].dissolve;
-        const bool is_transparent_glass =
-            materials[material_id].illum >= 4 &&
-            materials[material_id].diffuse[0] == 0.0f &&
-            materials[material_id].diffuse[1] == 0.0f &&
-            materials[material_id].diffuse[2] == 0.0f;
-        if (is_transparent_glass) {
+        if (uses_transparency_illumination) {
           for (size_t color_channel = 0; color_channel < 3; ++color_channel) {
             material_data.ambient[color_channel] =
                 std::max(material_data.ambient[color_channel],
                          materials[material_id].specular[color_channel]);
           }
-          // Approximate glass transmission; this renderer has no refraction.
+          // Approximate material transmission; refraction is not implemented.
           material_data.diffuse[3] *= 0.2f;
         }
         if ((!materials[material_id].diffuse_texname.empty() ||
