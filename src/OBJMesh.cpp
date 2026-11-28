@@ -53,8 +53,8 @@ template <typename IndexType>
 void getShape(const tinyobj::shape_t& shape, const tinyobj::attrib_t& attrib,
               std::vector<std::shared_ptr<VulkanEngine::MeshBase>>& meshes,
               const size_t index) {
-  using Vertex =
-      std::tuple<Eigen::Vector3f, Eigen::Vector3f, Eigen::Vector2f>;
+  using Vertex = std::tuple<const Eigen::Vector3f&, const Eigen::Vector3f&,
+                            const Eigen::Vector2f&>;
   std::unordered_map<Vertex, size_t> unique_vertices;
 
   const auto default_normal = Eigen::Vector3f(0.0f, 0.0f, 0.0f);
@@ -129,8 +129,10 @@ void getShape(const tinyobj::shape_t& shape, const tinyobj::attrib_t& attrib,
         positions.back(), normals.empty() ? default_normal : normals.back(),
         texcoords.empty() ? default_texcoord : texcoords.back());
 
-    if (unique_vertices.count(vertex) == 0) {
-      unique_vertices[vertex] = positions.size() - 1;
+    const auto existing_vertex = unique_vertices.find(vertex);
+    if (existing_vertex == unique_vertices.end()) {
+      unique_vertices.emplace(vertex, positions.size() - 1);
+      indices.push_back(static_cast<IndexType>(positions.size() - 1));
     } else {
       positions.pop_back();
       if (!normals.empty()) {
@@ -139,9 +141,8 @@ void getShape(const tinyobj::shape_t& shape, const tinyobj::attrib_t& attrib,
       if (!texcoords.empty()) {
         texcoords.pop_back();
       }
+      indices.push_back(static_cast<IndexType>(existing_vertex->second));
     }
-
-    indices.push_back(static_cast<IndexType>(unique_vertices[vertex]));
   }
 
   if (!has_normals) {

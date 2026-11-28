@@ -39,7 +39,6 @@ class OBJMesh : public SceneObject {
   const BoundingBox<Eigen::Vector3f>& getBoundingBox() const;
 
  private:
-#pragma pack(push, 1)
   struct MvpUbo {
     Eigen::Matrix4f model;
     Eigen::Matrix4f view;
@@ -51,7 +50,6 @@ class OBJMesh : public SceneObject {
     std::array<float, 4> diffuse = {1.0, 1.0, 1.0, 0.0};
     std::array<float, 4> specular = {1.0, 1.0, 1.0, 0.0};
   };
-#pragma pack(pop)
 
   /// \param scene_state Contains information about the current state of the
   /// scene.
