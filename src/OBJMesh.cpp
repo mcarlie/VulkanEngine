@@ -341,7 +341,7 @@ void VulkanEngine::OBJMesh::update(std::shared_ptr<SceneState> scene_state) {
 }
 
 void processShapeChunk(
-    int start, int end, const std::vector<tinyobj::shape_t>& shapes,
+    size_t start, size_t end, const std::vector<tinyobj::shape_t>& shapes,
     const tinyobj::attrib_t& attrib,
     std::vector<std::shared_ptr<VulkanEngine::MeshBase>>& meshes,
     std::mutex& log_shapes_processsing, size_t& processed_shapes) {
@@ -443,17 +443,17 @@ void VulkanEngine::OBJMesh::loadOBJ(const char* obj_path,
     }
   }
 
-  int num_threads = std::min(std::thread::hardware_concurrency() * 6,
-                             static_cast<unsigned int>(meshes.size()));
-  int chunk_size = meshes.size() / num_threads;
+  const size_t num_threads = std::min(
+      meshes.size(),
+      static_cast<size_t>(std::max(1u, std::thread::hardware_concurrency())));
   std::vector<std::future<void>> futures;
 
   std::mutex log_shapes_processing;
   size_t processed_shapes = 0;
 
-  for (int i = 0; i < num_threads; ++i) {
-    int start = i * chunk_size;
-    int end = (i == num_threads - 1) ? meshes.size() : start + chunk_size;
+  for (size_t i = 0; i < num_threads; ++i) {
+    const size_t start = i * meshes.size() / num_threads;
+    const size_t end = (i + 1) * meshes.size() / num_threads;
 
     futures.push_back(std::async(
         std::launch::async, processShapeChunk, start, end, std::ref(shapes),
