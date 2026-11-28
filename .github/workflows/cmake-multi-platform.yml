@@ -126,4 +126,4 @@ jobs:
       run: | 
         Xvfb :99 -screen 0 1024x768x16 &
         export DISPLAY=:99
-        ctest --build-config ${{ matrix.build_type }} --output-on-failure
+        ctest --build-config ${{ matrix.build_type }} --output-on-failure --verbose
