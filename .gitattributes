@@ -1,0 +1,5 @@
+/src/*.cpp text eol=lf
+/include/VulkanEngine/*.h text eol=lf
+/examples/*.h text eol=lf
+/examples/**/*.cpp text eol=lf
+/tests/*.cpp text eol=lf

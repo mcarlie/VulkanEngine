@@ -81,6 +81,9 @@ OBJViewer demonstrates loading and rendering an OBJ file with the API.
 Use the `--obj` option to specify the obj file and `--mtl` to specify the mtl file (if it's not in the same directory).
 Press **F** to toggle a point light at the camera position.
 
+Transparent shapes within each OBJ mesh are drawn after opaque shapes and
+sorted back-to-front each frame.
+
 All examples support two camera modes. Press **C** to toggle first-person
 controls: hold **W/A/S/D** to move relative to the camera's view direction,
 **E/Q** to move up/down, and hold the left mouse button while dragging to look
