@@ -233,7 +233,8 @@ VulkanEngine::OBJMesh::OBJMesh(
       graphics_pipeline_updated(false),
       point_light_position(Eigen::Vector3f::Zero()),
       point_light_enabled(false),
-      bounding_box() {
+      bounding_box(),
+      instance_transforms(1, Eigen::Matrix4f::Identity()) {
   std::error_code obj_file_error;
   if (!std::filesystem::exists(obj_file, obj_file_error)) {
     std::cerr << "Provided obj path " + (obj_file.string()) +
@@ -286,6 +287,14 @@ void VulkanEngine::OBJMesh::setPointLight(const Eigen::Vector3f& position,
   point_light_enabled = enabled;
 }
 
+void VulkanEngine::OBJMesh::setInstanceTransforms(
+    const std::vector<Eigen::Matrix4f>& _instance_transforms) {
+  if (_instance_transforms.empty()) {
+    throw std::invalid_argument("OBJMesh requires at least one instance.");
+  }
+  instance_transforms = _instance_transforms;
+}
+
 void VulkanEngine::OBJMesh::update(std::shared_ptr<SceneState> scene_state) {
   MvpUbo ubo_data;
   ubo_data.projection = scene_state->getProjectionMatrix();
@@ -321,48 +330,60 @@ void VulkanEngine::OBJMesh::update(std::shared_ptr<SceneState> scene_state) {
     }
   }
   if (window.get() != nullptr) {
-    std::vector<size_t> draw_order;
-    draw_order.reserve(meshes.size());
-    for (size_t i = 0; i < meshes.size(); ++i) {
-      if (!transparent_meshes[i]) {
-        draw_order.push_back(i);
+    struct TransparentDraw {
+      float view_depth;
+      size_t mesh_index;
+      size_t instance_index;
+    };
+    std::vector<TransparentDraw> transparent_draws;
+
+    const auto current_command_buffer =
+        vulkan_manager.getCurrentCommandBuffer();
+    const uint32_t frame_index =
+        static_cast<uint32_t>(vulkan_manager.getCurrentFrame());
+    const auto draw_mesh = [&](size_t mesh_index, size_t instance_index) {
+      graphics_pipelines[mesh_index]->bindPipeline();
+      meshes[mesh_index]->bindVertexBuffers(current_command_buffer);
+      meshes[mesh_index]->bindIndexBuffer(current_command_buffer);
+      shaders[mesh_index]->bindDescriptorSet(current_command_buffer,
+                                             frame_index);
+      const Eigen::Matrix4f model =
+          ubo_data.model * instance_transforms[instance_index];
+      current_command_buffer.pushConstants(
+          shaders[mesh_index]->createVkPipelineLayout(),
+          vk::ShaderStageFlagBits::eVertex, 0,
+          static_cast<uint32_t>(sizeof(Eigen::Matrix4f)), model.data());
+      meshes[mesh_index]->draw(current_command_buffer);
+    };
+
+    for (size_t instance_index = 0; instance_index < instance_transforms.size();
+         ++instance_index) {
+      const Eigen::Matrix4f model =
+          ubo_data.model * instance_transforms[instance_index];
+      for (size_t mesh_index = 0; mesh_index < meshes.size(); ++mesh_index) {
+        if (!transparent_meshes[mesh_index]) {
+          draw_mesh(mesh_index, instance_index);
+          continue;
+        }
+
+        const auto& mesh_bounds =
+            meshes[mesh_index]->getBoundingBox<Eigen::Vector3f>();
+        const Eigen::Vector3f center =
+            (mesh_bounds.max + mesh_bounds.min) * 0.5f;
+        const Eigen::Vector4f view_position =
+            ubo_data.view * model *
+            Eigen::Vector4f(center.x(), center.y(), center.z(), 1.0f);
+        transparent_draws.push_back(
+            {view_position.z(), mesh_index, instance_index});
       }
     }
 
-    std::vector<std::pair<float, size_t>> transparent_order;
-    transparent_order.reserve(meshes.size() - draw_order.size());
-    for (size_t i = 0; i < meshes.size(); ++i) {
-      if (!transparent_meshes[i]) {
-        continue;
-      }
-
-      const auto& mesh_bounds = meshes[i]->getBoundingBox<Eigen::Vector3f>();
-      const Eigen::Vector3f center = (mesh_bounds.max + mesh_bounds.min) * 0.5f;
-      const Eigen::Vector4f view_position =
-          ubo_data.view * ubo_data.model *
-          Eigen::Vector4f(center.x(), center.y(), center.z(), 1.0f);
-      transparent_order.emplace_back(view_position.z(), i);
-    }
-
-    std::stable_sort(
-        transparent_order.begin(), transparent_order.end(),
-        [](const auto& lhs, const auto& rhs) { return lhs.first < rhs.first; });
-    for (const auto& transparent_mesh : transparent_order) {
-      draw_order.push_back(transparent_mesh.second);
-    }
-
-    for (const size_t i : draw_order) {
-      graphics_pipelines[i]->bindPipeline();
-
-      auto current_command_buffer = vulkan_manager.getCurrentCommandBuffer();
-
-      meshes[i]->bindVertexBuffers(current_command_buffer);
-      meshes[i]->bindIndexBuffer(current_command_buffer);
-      shaders[i]->bindDescriptorSet(
-          current_command_buffer,
-          static_cast<uint32_t>(vulkan_manager.getCurrentFrame()));
-
-      meshes[i]->draw(current_command_buffer);
+    std::stable_sort(transparent_draws.begin(), transparent_draws.end(),
+                     [](const auto& lhs, const auto& rhs) {
+                       return lhs.view_depth < rhs.view_depth;
+                     });
+    for (const auto& transparent_draw : transparent_draws) {
+      draw_mesh(transparent_draw.mesh_index, transparent_draw.instance_index);
     }
   }
 
@@ -854,6 +875,9 @@ void VulkanEngine::OBJMesh::loadOBJ(const char* obj_path,
             emissive_texture.get() != nullptr),
         false, vk::ShaderStageFlagBits::eFragment));
     shader.reset(new Shader({fragment_shader, vertex_shader}));
+    shader->setPushConstantRanges({vk::PushConstantRange(
+        vk::ShaderStageFlagBits::eVertex, 0,
+        static_cast<uint32_t>(sizeof(Eigen::Matrix4f)))});
 
     std::vector<std::vector<std::shared_ptr<Descriptor>>> descriptors;
     for (size_t j = 0; j < VulkanManager::getInstance().getFramesInFlight();
@@ -906,6 +930,9 @@ const std::string VulkanEngine::OBJMesh::getVertexShaderString() const {
       << "  mat4 proj;\n"
       << "  vec4 pointLightPositionEnabled;\n"
       << "} ubo;\n"
+      << "layout(push_constant) uniform InstanceData {\n"
+      << "  mat4 model;\n"
+      << "} instanceData;\n"
       << "layout(location = 0) in vec3 inPosition;\n"
       << "layout(location = 0) out vec3 outCameraPosition;\n"
       << "layout(location = 1) out vec3 outFragWorldPosition;\n"
@@ -919,11 +946,14 @@ const std::string VulkanEngine::OBJMesh::getVertexShaderString() const {
       << "  vec4 gl_Position;\n"
       << "};\n"
       << "void main() {\n"
-      << "  gl_Position = ubo.proj * ubo.view * ubo.model * vec4(inPosition, "
+      << "  gl_Position = ubo.proj * ubo.view * instanceData.model * "
+         "vec4(inPosition, "
          "1.0);\n"
       << "  outCameraPosition = vec3(inverse(ubo.view)[3]);\n"
-      << "  outFragWorldPosition = vec3(ubo.model * vec4(inPosition, 1.0));\n"
-      << "  outNormal = normalize(mat3(transpose(inverse(ubo.model))) * "
+      << "  outFragWorldPosition = vec3(instanceData.model * "
+         "vec4(inPosition, 1.0));\n"
+      << "  outNormal = normalize(mat3(transpose(inverse(instanceData.model))) "
+         "* "
          "inNormal);\n"
       << "  outTexcoords = inTexcoords;\n"
       << "  outPointLightPositionEnabled = ubo.pointLightPositionEnabled;\n"

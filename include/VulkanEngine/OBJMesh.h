@@ -72,6 +72,10 @@ class OBJMesh : public SceneObject {
   /// Set the position and enabled state of the camera-following point light.
   void setPointLight(const Eigen::Vector3f& position, bool enabled);
 
+  /// Set local transforms for repeated draws of the loaded mesh.
+  void setInstanceTransforms(
+      const std::vector<Eigen::Matrix4f>& _instance_transforms);
+
  private:
   struct MvpUbo {
     Eigen::Matrix4f model;
@@ -160,6 +164,9 @@ class OBJMesh : public SceneObject {
 
   /// The OBJMesh's bounding box.
   BoundingBox<Eigen::Vector3f> bounding_box;
+
+  /// Local transforms for the mesh placements sharing its loaded resources.
+  std::vector<Eigen::Matrix4f> instance_transforms;
 };
 
 }  // namespace VulkanEngine

@@ -162,6 +162,10 @@ TEST_F(EngineIntegrationTests, CreateOBJMeshWithPbrMaterial) {
   }
 
   auto obj_mesh = std::make_shared<VulkanEngine::OBJMesh>(obj_path, mtl_path);
+  std::vector<Eigen::Matrix4f> instance_transforms(2,
+                                                   Eigen::Matrix4f::Identity());
+  instance_transforms[1](0, 3) = 1.5f;
+  obj_mesh->setInstanceTransforms(instance_transforms);
   auto scene = std::make_shared<VulkanEngine::Scene>(
       std::vector<std::shared_ptr<VulkanEngine::Window>>{window});
   auto camera = std::make_shared<VulkanEngine::Camera>(

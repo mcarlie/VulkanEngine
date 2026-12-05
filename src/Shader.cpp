@@ -120,6 +120,17 @@ void VulkanEngine::Shader::setDescriptors(
   }
 }
 
+void VulkanEngine::Shader::setPushConstantRanges(
+    const std::vector<vk::PushConstantRange>& _push_constant_ranges) {
+  const auto& vk_device =
+      VulkanManager::getInstance().getDevice()->getVkDevice();
+  if (vk_pipeline_layout) {
+    vk_device.destroyPipelineLayout(vk_pipeline_layout);
+    vk_pipeline_layout = nullptr;
+  }
+  push_constant_ranges = _push_constant_ranges;
+}
+
 void VulkanEngine::Shader::bindDescriptorSet(
     const vk::CommandBuffer& command_buffer, uint32_t descriptor_set_index) {
   if (descriptor_set_index < vk_descriptor_sets.size()) {
@@ -141,8 +152,9 @@ const vk::PipelineLayout VulkanEngine::Shader::createVkPipelineLayout() {
             .setSetLayoutCount(
                 static_cast<uint32_t>(vk_descriptor_set_layouts.size()))
             .setPSetLayouts(vk_descriptor_set_layouts.data())
-            .setPushConstantRangeCount(0)
-            .setPPushConstantRanges(nullptr);
+            .setPushConstantRangeCount(
+                static_cast<uint32_t>(push_constant_ranges.size()))
+            .setPPushConstantRanges(push_constant_ranges.data());
     vk_pipeline_layout = VulkanManager::getInstance()
                              .getDevice()
                              ->getVkDevice()

@@ -19,6 +19,7 @@
 // SOFTWARE.
 
 #include <ExampleUtils.h>
+#include <VulkanEngine/Camera.h>
 #include <VulkanEngine/Constants.h>
 #include <VulkanEngine/GLFWWindow.h>
 #include <VulkanEngine/OBJMesh.h>
@@ -30,9 +31,12 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cxxopts.hpp>
 #include <iostream>
+#include <limits>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -44,7 +48,11 @@ cxxopts::ParseResult setupProgramOptions(int argc, char** argv) {
       "m,mtl", "Path where associated mtl file is",
       cxxopts::value<std::string>())("w,width", "Window width in pixels",
                                      cxxopts::value<unsigned>())(
-      "h,height", "Window height in pixels", cxxopts::value<unsigned>());
+      "h,height", "Window height in pixels", cxxopts::value<unsigned>())(
+      "g,grid", "Grid side length (number of OBJ instances per row/column)",
+      cxxopts::value<unsigned>()->default_value("1"))(
+      "s,spacing", "Extra gap between neighboring OBJ bounding boxes",
+      cxxopts::value<float>()->default_value("0.5"));
 
   return options.parse(argc, argv);
 }
@@ -80,22 +88,8 @@ int main(int argc, char** argv) {
   auto windows = std::vector<std::shared_ptr<VulkanEngine::Window>>({window});
   auto scene = std::make_shared<VulkanEngine::Scene>(windows);
 
-  // Define a camera to view renderable objects.
-  auto camera = std::make_shared<VulkanEngine::Camera>(
-      Eigen::Vector3f(0.0f, 0.0f, 0.1f),  // look at
-      Eigen::Vector3f(0.0f, 1.0f, 0.0f),  // up vector
-      0.1f,                               // z-near
-      10.0f,                              // z-far
-      45.0f,                              // fov
-      window->getFramebufferWidth(), window->getFramebufferHeight());
-
-  // Set initial camera transform.
-  camera->setTransform(
-      Eigen::Affine3f(Eigen::Translation3f(0.0f, 0.0f, 3.0f)).matrix());
-
   // Load an OBJ mesh and MTL file if configured.
   // Defaults to bunny.obj if no OBJ file specified.
-  std::shared_ptr<VulkanEngine::OBJMesh> obj_mesh;
   std::string obj_path = "assets/bunny.obj";
   std::string mtl_path = "";
   if (option_result["obj"].count() > 0) {
@@ -104,12 +98,93 @@ int main(int argc, char** argv) {
   if (option_result["mtl"].count() > 0) {
     mtl_path = option_result["mtl"].as<std::string>();
   }
+  const unsigned grid_size = option_result["grid"].as<unsigned>();
+  const float extra_spacing = option_result["spacing"].as<float>();
+  if (grid_size == 0 || !std::isfinite(extra_spacing) || extra_spacing < 0.0f) {
+    std::cerr << "Grid size must be positive and spacing must be finite and "
+                 "non-negative."
+              << std::endl;
+    return 1;
+  }
 
+  const size_t grid_side = static_cast<size_t>(grid_size);
+  const size_t max_grid_side = std::numeric_limits<size_t>::max() / grid_side;
+  if (grid_side > max_grid_side) {
+    std::cerr << "Grid contains too many OBJ instances for this platform."
+              << std::endl;
+    return 1;
+  }
+  const size_t grid_count = grid_side * grid_side;
+  if (grid_count > std::vector<Eigen::Matrix4f>().max_size()) {
+    std::cerr << "Grid contains too many OBJ instances for this platform."
+              << std::endl;
+    return 1;
+  }
+
+  std::shared_ptr<VulkanEngine::OBJMesh> obj_mesh;
+  std::shared_ptr<VulkanEngine::Camera> camera;
   try {
     auto obj_file_system_path = std::filesystem::path(obj_path);
-    obj_mesh.reset(new VulkanEngine::OBJMesh(obj_file_system_path,
-                                             std::filesystem::path(mtl_path)));
+    const auto material_file_system_path = std::filesystem::path(mtl_path);
+    obj_mesh = std::make_shared<VulkanEngine::OBJMesh>(
+        obj_file_system_path, material_file_system_path);
+    const auto bounding_box = obj_mesh->getBoundingBox();
+    const auto bbox_size = bounding_box.max - bounding_box.min;
+    const auto center = (bounding_box.max + bounding_box.min) * 0.5f;
+    const float max_dimension =
+        std::max({bbox_size.x(), bbox_size.y(), bbox_size.z()});
+    if (max_dimension <= 0.0f) {
+      throw std::runtime_error("OBJ has an empty or degenerate bounding box.");
+    }
+
+    const float mesh_scale = 1.5f / max_dimension;
+    const float cell_spacing =
+        std::max(bbox_size.x(), bbox_size.y()) * mesh_scale + extra_spacing;
+    const float grid_center = static_cast<float>(grid_size - 1) * 0.5f;
+    const float scaled_half_width = bbox_size.x() * mesh_scale * 0.5f;
+    const float scaled_half_height = bbox_size.y() * mesh_scale * 0.5f;
+    const float scaled_half_depth = bbox_size.z() * mesh_scale * 0.5f;
+    const float half_grid_width =
+        grid_center * cell_spacing + scaled_half_width;
+    const float half_grid_height =
+        grid_center * cell_spacing + scaled_half_height;
+    const float aspect = static_cast<float>(window->getFramebufferWidth()) /
+                         static_cast<float>(window->getFramebufferHeight());
+    const float tan_half_vertical_fov =
+        std::tan(VulkanEngine::Constants::pi<float>() * 45.0f / 360.0f);
+    const float tan_half_horizontal_fov = tan_half_vertical_fov * aspect;
+    const float camera_distance =
+        1.15f * std::max(half_grid_height / tan_half_vertical_fov,
+                         half_grid_width / tan_half_horizontal_fov) +
+        scaled_half_depth;
+
+    camera = std::make_shared<VulkanEngine::Camera>(
+        Eigen::Vector3f::Zero(), Eigen::Vector3f(0.0f, 1.0f, 0.0f), 0.1f,
+        std::max(1000.0f, camera_distance * 4.0f), 45.0f,
+        window->getFramebufferWidth(), window->getFramebufferHeight());
+    camera->setTransform(
+        Eigen::Affine3f(Eigen::Translation3f(0.0f, 0.0f, camera_distance))
+            .matrix());
+
+    std::vector<Eigen::Matrix4f> instance_transforms;
+    instance_transforms.reserve(grid_count);
+    for (unsigned row = 0; row < grid_size; ++row) {
+      for (unsigned column = 0; column < grid_size; ++column) {
+        auto transform = Eigen::Affine3f::Identity();
+        transform.scale(mesh_scale);
+        transform.translation() -= center * mesh_scale;
+        transform.translation().x() +=
+            (static_cast<float>(column) - grid_center) * cell_spacing;
+        transform.translation().y() +=
+            (grid_center - static_cast<float>(row)) * cell_spacing;
+        instance_transforms.push_back(transform.matrix());
+      }
+    }
+    obj_mesh->setInstanceTransforms(instance_transforms);
+    scene->addChildren({camera, obj_mesh});
+
     title += " (" + obj_file_system_path.filename().string() + ")";
+    title += " - " + std::to_string(grid_count) + " objects";
   } catch (const std::exception& e) {
     std::cerr << "Failed to load obj mesh: " << e.what() << std::endl;
     return 1;
@@ -118,19 +193,6 @@ int main(int argc, char** argv) {
               << std::endl;
     return 1;
   }
-
-  // Set initial transform at center and scale based on bounding box.
-  auto transform = Eigen::Affine3f::Identity();
-  auto bounding_box = obj_mesh->getBoundingBox();
-  auto bbox_size = bounding_box.max - bounding_box.min;
-  auto center = (bounding_box.max + bounding_box.min) * 0.5f;
-  auto mesh_scale = 1.5 / std::max({bbox_size(0), bbox_size(1), bbox_size(2)});
-  transform.scale(mesh_scale);
-  transform.translation() -= center * mesh_scale;
-  obj_mesh->setTransform(transform.matrix());
-
-  // Add the Camera and OBJMesh to the scene.
-  scene->addChildren({camera, obj_mesh});
 
   const auto keyboard_input = window->getKeyboardInput();
   CameraModeController camera_mode_controller;
@@ -154,10 +216,7 @@ int main(int argc, char** argv) {
       }
       f_key_down = f_key_is_down;
 
-      Eigen::Affine3f camera_transform =
-          Eigen::Affine3f(camera->getTransform());
-
-      if (obj_mesh.get()) {
+      if (obj_mesh) {
         auto current_time = std::chrono::steady_clock::now();
         std::chrono::duration<double> elapsed_seconds =
             current_time - start_time;
@@ -223,7 +282,9 @@ int main(int argc, char** argv) {
 
     const Eigen::Vector3f camera_position =
         camera->getTransform().block<3, 1>(0, 3);
-    obj_mesh->setPointLight(camera_position, point_light_enabled);
+    if (obj_mesh) {
+      obj_mesh->setPointLight(camera_position, point_light_enabled);
+    }
     scene->update();
     vulkan_manager.drawImage();
     ++frame_count;

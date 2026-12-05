@@ -62,6 +62,10 @@ class Shader {
       const std::vector<std::vector<std::shared_ptr<Descriptor>>>&
           _descriptors);
 
+  /// Set push-constant ranges used by this shader's pipeline layout.
+  void setPushConstantRanges(
+      const std::vector<vk::PushConstantRange>& _push_constant_ranges);
+
   /// Bind a set of descriptors to an index.
   /// \param command_buffer Command buffer used for binding.
   /// \param descriptor_set_index The index to bind to.
@@ -96,6 +100,9 @@ class Shader {
 
   /// Vulkan PipelineLayout.
   vk::PipelineLayout vk_pipeline_layout;
+
+  /// Push constant ranges used by the pipeline layout.
+  std::vector<vk::PushConstantRange> push_constant_ranges;
 };
 
 }  // namespace VulkanEngine
