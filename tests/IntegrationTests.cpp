@@ -133,6 +133,52 @@ TEST_F(EngineIntegrationTests, CreateOBJMeshCapsule) {
             std::string::npos);
 }
 
+TEST_F(EngineIntegrationTests, CreateOBJMeshWithPbrMaterial) {
+  const std::string obj_path = "pbr_texture_test.obj";
+  const std::string mtl_path = "pbr_texture_test.mtl";
+
+  {
+    std::ofstream obj_file(obj_path);
+    obj_file << "mtllib pbr_texture_test.mtl\n"
+                "o triangle\n"
+                "v -0.5 -0.5 0\n"
+                "v 0.5 -0.5 0\n"
+                "v 0 0.5 0\n"
+                "vt 0 0\n"
+                "vt 1 0\n"
+                "vt 0.5 1\n"
+                "vn 0 0 1\n"
+                "usemtl pbr\n"
+                "f 1/1/1 2/2/1 3/3/1\n";
+  }
+  {
+    std::ofstream mtl_file(mtl_path);
+    mtl_file << "newmtl pbr\n"
+                "Kd 0.8 0.2 0.1\n"
+                "Ka 0.04 0.04 0.04\n"
+                "Pr 0.35\n"
+                "Pm 0.8\n"
+                "Ke 0.1 0.0 0.0\n";
+  }
+
+  auto obj_mesh = std::make_shared<VulkanEngine::OBJMesh>(obj_path, mtl_path);
+  auto scene = std::make_shared<VulkanEngine::Scene>(
+      std::vector<std::shared_ptr<VulkanEngine::Window>>{window});
+  auto camera = std::make_shared<VulkanEngine::Camera>(
+      Eigen::Vector3f(0.0f, 0.0f, 0.1f), Eigen::Vector3f(0.0f, 1.0f, 0.0f),
+      0.1f, 10.0f, 45.0f, window->getFramebufferWidth(),
+      window->getFramebufferHeight());
+  scene->addChildren({camera, obj_mesh});
+
+  scene->update();
+  vulkan_manager->drawImage();
+
+  std::remove(obj_path.c_str());
+  std::remove(mtl_path.c_str());
+
+  ASSERT_EQ(cerr_buffer.str().find("could not compile"), std::string::npos);
+}
+
 TEST_F(EngineIntegrationTests, CreateOBJMeshWithAlphaTexture) {
   const std::string obj_path = "alpha_texture_test.obj";
   const std::string mtl_path = "alpha_texture_test.mtl";

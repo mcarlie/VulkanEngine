@@ -456,8 +456,16 @@ void VulkanEngine::OBJMesh::loadOBJ(const char* obj_path,
 
   std::vector<std::string> diffuse_texture_names;
   std::vector<std::string> alpha_texture_names;
+  std::vector<std::string> roughness_texture_names;
+  std::vector<std::string> metallic_texture_names;
+  std::vector<std::string> normal_texture_names;
+  std::vector<std::string> emissive_texture_names;
   std::unordered_set<std::string> unique_diffuse_texture_names;
   std::unordered_set<std::string> unique_alpha_texture_names;
+  std::unordered_set<std::string> unique_roughness_texture_names;
+  std::unordered_set<std::string> unique_metallic_texture_names;
+  std::unordered_set<std::string> unique_normal_texture_names;
+  std::unordered_set<std::string> unique_emissive_texture_names;
   for (const auto& shape : shapes) {
     if (shape.mesh.material_ids.empty()) {
       continue;
@@ -478,18 +486,53 @@ void VulkanEngine::OBJMesh::loadOBJ(const char* obj_path,
         unique_alpha_texture_names.insert(material.alpha_texname).second) {
       alpha_texture_names.push_back(material.alpha_texname);
     }
+    if (!material.roughness_texname.empty() &&
+        unique_roughness_texture_names.insert(material.roughness_texname)
+            .second) {
+      roughness_texture_names.push_back(material.roughness_texname);
+    }
+    if (!material.metallic_texname.empty() &&
+        unique_metallic_texture_names.insert(material.metallic_texname)
+            .second) {
+      metallic_texture_names.push_back(material.metallic_texname);
+    }
+    const std::string& normal_texture_name = material.normal_texname.empty()
+                                                 ? material.bump_texname
+                                                 : material.normal_texname;
+    if (!normal_texture_name.empty() &&
+        unique_normal_texture_names.insert(normal_texture_name).second) {
+      normal_texture_names.push_back(normal_texture_name);
+    }
+    if (!material.emissive_texname.empty() &&
+        unique_emissive_texture_names.insert(material.emissive_texname)
+            .second) {
+      emissive_texture_names.push_back(material.emissive_texname);
+    }
   }
 
   struct TextureRequest {
     std::string name;
-    bool is_alpha;
+    enum class Kind { Base, Alpha, Roughness, Metallic, Normal, Emissive };
+    Kind kind;
   };
   std::vector<TextureRequest> texture_requests;
   for (const auto& texture_name : diffuse_texture_names) {
-    texture_requests.push_back({texture_name, false});
+    texture_requests.push_back({texture_name, TextureRequest::Kind::Base});
   }
   for (const auto& texture_name : alpha_texture_names) {
-    texture_requests.push_back({texture_name, true});
+    texture_requests.push_back({texture_name, TextureRequest::Kind::Alpha});
+  }
+  for (const auto& texture_name : roughness_texture_names) {
+    texture_requests.push_back({texture_name, TextureRequest::Kind::Roughness});
+  }
+  for (const auto& texture_name : metallic_texture_names) {
+    texture_requests.push_back({texture_name, TextureRequest::Kind::Metallic});
+  }
+  for (const auto& texture_name : normal_texture_names) {
+    texture_requests.push_back({texture_name, TextureRequest::Kind::Normal});
+  }
+  for (const auto& texture_name : emissive_texture_names) {
+    texture_requests.push_back({texture_name, TextureRequest::Kind::Emissive});
   }
 
   const size_t num_threads = std::min(
@@ -518,7 +561,8 @@ void VulkanEngine::OBJMesh::loadOBJ(const char* obj_path,
 
   struct DecodedTexture {
     std::string name;
-    bool is_alpha = false;
+    enum class Kind { Base, Alpha, Roughness, Metallic, Normal, Emissive };
+    Kind kind = Kind::Base;
     int width = 0;
     int height = 0;
     std::vector<unsigned char> pixels;
@@ -543,7 +587,26 @@ void VulkanEngine::OBJMesh::loadOBJ(const char* obj_path,
         for (size_t i = start; i < end; ++i) {
           auto& decoded = decoded_textures[i];
           decoded.name = texture_requests[i].name;
-          decoded.is_alpha = texture_requests[i].is_alpha;
+          switch (texture_requests[i].kind) {
+            case TextureRequest::Kind::Base:
+              decoded.kind = DecodedTexture::Kind::Base;
+              break;
+            case TextureRequest::Kind::Alpha:
+              decoded.kind = DecodedTexture::Kind::Alpha;
+              break;
+            case TextureRequest::Kind::Roughness:
+              decoded.kind = DecodedTexture::Kind::Roughness;
+              break;
+            case TextureRequest::Kind::Metallic:
+              decoded.kind = DecodedTexture::Kind::Metallic;
+              break;
+            case TextureRequest::Kind::Normal:
+              decoded.kind = DecodedTexture::Kind::Normal;
+              break;
+            case TextureRequest::Kind::Emissive:
+              decoded.kind = DecodedTexture::Kind::Emissive;
+              break;
+          }
 
           const std::string texture_path = std::string(mtl_path) + decoded.name;
           std::unique_ptr<unsigned char, decltype(&stbi_image_free)> image_data(
@@ -584,7 +647,7 @@ void VulkanEngine::OBJMesh::loadOBJ(const char* obj_path,
       continue;
     }
 
-    if (!decoded.is_alpha) {
+    if (decoded.kind == DecodedTexture::Kind::Base) {
       for (size_t alpha_index = 3; alpha_index < decoded.pixels.size();
            alpha_index += 4) {
         if (decoded.pixels[alpha_index] < 255) {
@@ -592,6 +655,26 @@ void VulkanEngine::OBJMesh::loadOBJ(const char* obj_path,
           break;
         }
       }
+    }
+
+    uint32_t binding = 1;
+    switch (decoded.kind) {
+      case DecodedTexture::Kind::Base:
+      case DecodedTexture::Kind::Alpha:
+        binding = decoded.kind == DecodedTexture::Kind::Base ? 1 : 2;
+        break;
+      case DecodedTexture::Kind::Roughness:
+        binding = 4;
+        break;
+      case DecodedTexture::Kind::Metallic:
+        binding = 5;
+        break;
+      case DecodedTexture::Kind::Normal:
+        binding = 6;
+        break;
+      case DecodedTexture::Kind::Emissive:
+        binding = 7;
+        break;
     }
 
     if (!texture_command_buffer_started) {
@@ -605,18 +688,33 @@ void VulkanEngine::OBJMesh::loadOBJ(const char* obj_path,
             vk::ImageUsageFlagBits::eTransferSrc |
             vk::ImageUsageFlagBits::eSampled,
         VMA_MEMORY_USAGE_GPU_ONLY, static_cast<uint32_t>(decoded.width),
-        static_cast<uint32_t>(decoded.height), 1, sizeof(unsigned char) * 4, 1,
-        decoded.is_alpha ? 2 : 1, vk::DescriptorType::eCombinedImageSampler,
+        static_cast<uint32_t>(decoded.height), 1, sizeof(unsigned char) * 4,
+        binding, 1, vk::DescriptorType::eCombinedImageSampler,
         vk::ShaderStageFlagBits::eFragment);
     texture->setImageData(decoded.pixels.data());
     texture->createImageView(vk::ImageViewType::e2D,
                              vk::ImageAspectFlagBits::eColor);
     texture->createSampler();
     texture->transferBuffer(texture_command_buffer.single_use_command_buffer);
-    if (decoded.is_alpha) {
-      alpha_textures[decoded.name] = texture;
-    } else {
-      textures[decoded.name] = texture;
+    switch (decoded.kind) {
+      case DecodedTexture::Kind::Base:
+        textures[decoded.name] = texture;
+        break;
+      case DecodedTexture::Kind::Alpha:
+        alpha_textures[decoded.name] = texture;
+        break;
+      case DecodedTexture::Kind::Roughness:
+        roughness_textures[decoded.name] = texture;
+        break;
+      case DecodedTexture::Kind::Metallic:
+        metallic_textures[decoded.name] = texture;
+        break;
+      case DecodedTexture::Kind::Normal:
+        normal_textures[decoded.name] = texture;
+        break;
+      case DecodedTexture::Kind::Emissive:
+        emissive_textures[decoded.name] = texture;
+        break;
     }
     std::cout << "Loaded texture: " << decoded.name << std::endl;
   }
@@ -682,6 +780,16 @@ void VulkanEngine::OBJMesh::loadOBJ(const char* obj_path,
         material_data.specular[0] = materials[material_id].specular[0];
         material_data.specular[1] = materials[material_id].specular[1];
         material_data.specular[2] = materials[material_id].specular[2];
+        material_data.roughness =
+            std::clamp(source_material.roughness, 0.0f, 1.0f);
+        material_data.metallic =
+            std::clamp(source_material.metallic, 0.0f, 1.0f);
+        material_data.clearcoat =
+            std::clamp(source_material.clearcoat_thickness, 0.0f, 1.0f);
+        material_data.emissive[0] = source_material.emission[0];
+        material_data.emissive[1] = source_material.emission[1];
+        material_data.emissive[2] = source_material.emission[2];
+        material_data.emissive[3] = 1.0f;
         material_buffer->updateBuffer(&material_data, sizeof(material_data));
         material_buffer_list.push_back(material_buffer);
       }
@@ -689,6 +797,10 @@ void VulkanEngine::OBJMesh::loadOBJ(const char* obj_path,
 
     std::shared_ptr<RGBATexture2D1S> texture;
     std::shared_ptr<RGBATexture2D1S> alpha_texture;
+    std::shared_ptr<RGBATexture2D1S> roughness_texture;
+    std::shared_ptr<RGBATexture2D1S> metallic_texture;
+    std::shared_ptr<RGBATexture2D1S> normal_texture;
+    std::shared_ptr<RGBATexture2D1S> emissive_texture;
 
     if (material_id != -1) {
       const auto texture_it =
@@ -702,14 +814,44 @@ void VulkanEngine::OBJMesh::loadOBJ(const char* obj_path,
         alpha_texture =
             std::static_pointer_cast<RGBATexture2D1S>(alpha_texture_it->second);
       }
+      const auto roughness_texture_it =
+          roughness_textures.find(materials[material_id].roughness_texname);
+      if (roughness_texture_it != roughness_textures.end()) {
+        roughness_texture = std::static_pointer_cast<RGBATexture2D1S>(
+            roughness_texture_it->second);
+      }
+      const auto metallic_texture_it =
+          metallic_textures.find(materials[material_id].metallic_texname);
+      if (metallic_texture_it != metallic_textures.end()) {
+        metallic_texture = std::static_pointer_cast<RGBATexture2D1S>(
+            metallic_texture_it->second);
+      }
+      const std::string& normal_texture_name =
+          materials[material_id].normal_texname.empty()
+              ? materials[material_id].bump_texname
+              : materials[material_id].normal_texname;
+      const auto normal_texture_it = normal_textures.find(normal_texture_name);
+      if (normal_texture_it != normal_textures.end()) {
+        normal_texture = std::static_pointer_cast<RGBATexture2D1S>(
+            normal_texture_it->second);
+      }
+      const auto emissive_texture_it =
+          emissive_textures.find(materials[material_id].emissive_texname);
+      if (emissive_texture_it != emissive_textures.end()) {
+        emissive_texture = std::static_pointer_cast<RGBATexture2D1S>(
+            emissive_texture_it->second);
+      }
     }
 
     std::shared_ptr<Shader> shader;
     std::shared_ptr<ShaderModule> vertex_shader(new ShaderModule(
         getVertexShaderString(), false, vk::ShaderStageFlagBits::eVertex));
     std::shared_ptr<ShaderModule> fragment_shader(new ShaderModule(
-        getFragmentShaderString(texture.get() != nullptr,
-                                alpha_texture.get() != nullptr),
+        getFragmentShaderString(
+            texture.get() != nullptr, alpha_texture.get() != nullptr,
+            roughness_texture.get() != nullptr,
+            metallic_texture.get() != nullptr, normal_texture.get() != nullptr,
+            emissive_texture.get() != nullptr),
         false, vk::ShaderStageFlagBits::eFragment));
     shader.reset(new Shader({fragment_shader, vertex_shader}));
 
@@ -722,6 +864,18 @@ void VulkanEngine::OBJMesh::loadOBJ(const char* obj_path,
       }
       if (alpha_texture.get() != nullptr) {
         frame_descriptors.push_back(alpha_texture);
+      }
+      if (roughness_texture.get() != nullptr) {
+        frame_descriptors.push_back(roughness_texture);
+      }
+      if (metallic_texture.get() != nullptr) {
+        frame_descriptors.push_back(metallic_texture);
+      }
+      if (normal_texture.get() != nullptr) {
+        frame_descriptors.push_back(normal_texture);
+      }
+      if (emissive_texture.get() != nullptr) {
+        frame_descriptors.push_back(emissive_texture);
       }
       frame_descriptors.push_back(mvp_buffers[j]);
       frame_descriptors.push_back(material_buffers[j].back());
@@ -779,7 +933,9 @@ const std::string VulkanEngine::OBJMesh::getVertexShaderString() const {
 }
 
 const std::string VulkanEngine::OBJMesh::getFragmentShaderString(
-    bool has_texture, bool has_alpha_texture) const {
+    bool has_texture, bool has_alpha_texture, bool has_roughness_texture,
+    bool has_metallic_texture, bool has_normal_texture,
+    bool has_emissive_texture) const {
   std::stringstream return_string;
 
   return_string << "#version 450\n"
@@ -798,14 +954,78 @@ const std::string VulkanEngine::OBJMesh::getFragmentShaderString(
   if (has_alpha_texture) {
     return_string << "layout(binding = 2) uniform sampler2D alphaSampler;\n";
   }
+  if (has_roughness_texture) {
+    return_string
+        << "layout(binding = 4) uniform sampler2D roughnessSampler;\n";
+  }
+  if (has_metallic_texture) {
+    return_string << "layout(binding = 5) uniform sampler2D metallicSampler;\n";
+  }
+  if (has_normal_texture) {
+    return_string << "layout(binding = 6) uniform sampler2D normalSampler;\n";
+  }
+  if (has_emissive_texture) {
+    return_string << "layout(binding = 7) uniform sampler2D emissiveSampler;\n";
+  }
 
   return_string << "layout(std140, set = 0, binding = 3) uniform Material {\n"
                 << "  vec4 ambient;\n"
                 << "  vec4 diffuse;\n"
                 << "  vec4 specular;\n"
+                << "  float roughness;\n"
+                << "  float metallic;\n"
+                << "  float clearcoat;\n"
+                << "  float padding;\n"
+                << "  vec4 emissive;\n"
                 << "} material;\n";
 
-  return_string << "void main() {\n";
+  return_string
+      << "const float PI = 3.14159265359;\n"
+      << "float DistributionGGX(vec3 N, vec3 H, float roughness) {\n"
+      << "  float a = roughness * roughness;\n"
+      << "  float a2 = a * a;\n"
+      << "  float nDotH = max(dot(N, H), 0.0);\n"
+      << "  float nDotH2 = nDotH * nDotH;\n"
+      << "  float denom = nDotH2 * (a2 - 1.0) + 1.0;\n"
+      << "  return a2 / (PI * denom * denom);\n"
+      << "}\n"
+      << "float GeometrySchlickGGX(float nDotV, float roughness) {\n"
+      << "  float r = roughness + 1.0;\n"
+      << "  float k = (r * r) / 8.0;\n"
+      << "  return nDotV / (nDotV * (1.0 - k) + k);\n"
+      << "}\n"
+      << "float GeometrySmith(vec3 N, vec3 V, vec3 L, float roughness) {\n"
+      << "  float nDotV = max(dot(N, V), 0.0);\n"
+      << "  float nDotL = max(dot(N, L), 0.0);\n"
+      << "  return GeometrySchlickGGX(nDotV, roughness) * "
+         "GeometrySchlickGGX(nDotL, roughness);\n"
+      << "}\n"
+      << "vec3 FresnelSchlick(float cosTheta, vec3 F0) {\n"
+      << "  return F0 + (1.0 - F0) * pow(clamp(1.0 - cosTheta, 0.0, 1.0), "
+         "5.0);\n"
+      << "}\n"
+      << "vec3 GetWorldNormal(vec3 worldPosition, vec3 geometricNormal) {\n";
+  if (has_normal_texture) {
+    return_string
+        << "  vec3 tangentNormal = "
+           "texture(normalSampler, inTexcoords).xyz * 2.0 - 1.0;\n"
+        << "  vec3 N = normalize(geometricNormal);\n"
+        << "  vec3 dp1 = dFdx(worldPosition);\n"
+        << "  vec3 dp2 = dFdy(worldPosition);\n"
+        << "  vec2 duv1 = dFdx(inTexcoords);\n"
+        << "  vec2 duv2 = dFdy(inTexcoords);\n"
+        << "  vec3 dp2perp = cross(dp2, N);\n"
+        << "  vec3 dp1perp = cross(N, dp1);\n"
+        << "  vec3 T = dp2perp * duv1.x + dp1perp * duv2.x;\n"
+        << "  vec3 B = dp2perp * duv1.y + dp1perp * duv2.y;\n"
+        << "  float invMax = inversesqrt(max(dot(T, T), dot(B, B)));\n"
+        << "  mat3 TBN = mat3(T * invMax, B * invMax, N);\n"
+        << "  return normalize(TBN * tangentNormal);\n";
+  } else {
+    return_string << "  return normalize(geometricNormal);\n";
+  }
+  return_string << "}\n"
+                << "void main() {\n";
   if (has_texture) {
     return_string << "  vec4 texColor = texture(texSampler, inTexcoords);\n";
   } else {
@@ -815,35 +1035,72 @@ const std::string VulkanEngine::OBJMesh::getFragmentShaderString(
   if (has_alpha_texture) {
     return_string << "  alpha *= texture(alphaSampler, inTexcoords).r;\n";
   }
+  return_string << "  if (alpha <= 0.001) discard;\n"
+                << "  vec3 albedo = texColor.rgb * material.diffuse.rgb;\n"
+                << "  float roughness = material.roughness;\n";
+  if (has_roughness_texture) {
+    return_string
+        << "  roughness *= texture(roughnessSampler, inTexcoords).r;\n";
+  }
+  if (has_metallic_texture) {
+    return_string << "  float metallic = material.metallic * "
+                     "texture(metallicSampler, inTexcoords).r;\n";
+  } else {
+    return_string << "  float metallic = material.metallic;\n";
+  }
   return_string
-      << "  if (alpha <= 0.001) discard;\n"
+      << "  roughness = clamp(max(roughness, 0.045), 0.045, 1.0);\n"
+      << "  metallic = clamp(metallic, 0.0, 1.0);\n"
+      << "  vec3 N = GetWorldNormal(inFragWorldPosition, inNormal);\n"
+      << "  vec3 V = normalize(inCameraPosition - inFragWorldPosition);\n"
+      << "  vec3 F0 = mix(vec3(0.04), albedo, metallic);\n"
+      << "  vec3 Lo = vec3(0.0);\n"
       << "  vec3 lightDir = normalize(vec3(0.0, 1.0, 1.0));\n"
-      << "  float diff = max(dot(inNormal, lightDir), 0.05); // Lambertian "
-         "reflection\n"
-      << "  vec4 diffuse = material.diffuse * diff;\n"
-      << "  vec3 reflectDir = normalize(reflect(-lightDir, inNormal));\n"
-      << "  vec3 viewDir = normalize(inCameraPosition - inFragWorldPosition);"
-      << "  float spec = pow(max(dot(viewDir, reflectDir), 0.0), 64);\n"
-      << "  vec4 specular = material.specular * spec;\n"
-      << "  vec4 pointLight = vec4(0.0);\n"
+      << "  vec3 H = normalize(V + lightDir);\n"
+      << "  float nDotL = max(dot(N, lightDir), 0.0);\n"
+      << "  if (nDotL > 0.0) {\n"
+      << "    vec3 F = FresnelSchlick(max(dot(H, V), 0.0), F0);\n"
+      << "    float D = DistributionGGX(N, H, roughness);\n"
+      << "    float G = GeometrySmith(N, V, lightDir, roughness);\n"
+      << "    vec3 specular = D * G * F /\n"
+      << "                    (4.0 * max(dot(N, V), 0.0) * nDotL + 0.001);\n"
+      << "    vec3 kD = (vec3(1.0) - F) * (1.0 - metallic);\n"
+      << "    Lo += (kD * albedo / PI + specular) * vec3(3.0) * nDotL;\n"
+      << "  }\n"
       << "  if (inPointLightPositionEnabled.w > 0.5) {\n"
       << "    vec3 toPointLight = inPointLightPositionEnabled.xyz - "
          "inFragWorldPosition;\n"
       << "    float lightDistance = length(toPointLight);\n"
-      << "    vec3 pointLightDir = normalize(toPointLight);\n"
-      << "    float pointDiff = max(dot(inNormal, pointLightDir), 0.0);\n"
-      << "    vec3 pointReflectDir = reflect(-pointLightDir, inNormal);\n"
-      << "    float pointSpec = pow(max(dot(viewDir, pointReflectDir), 0.0), "
-         "64);\n"
-      << "    float attenuation = 1.0 / (1.0 + 0.09 * lightDistance + "
+      << "    vec3 lightDirection = toPointLight / max(lightDistance, 0.001);\n"
+      << "    vec3 pointH = normalize(V + lightDirection);\n"
+      << "    float pointNDotL = max(dot(N, lightDirection), 0.0);\n"
+      << "    if (pointNDotL > 0.0) {\n"
+      << "      vec3 F = FresnelSchlick(max(dot(pointH, V), 0.0), F0);\n"
+      << "      float D = DistributionGGX(N, pointH, roughness);\n"
+      << "      float G = GeometrySmith(N, V, lightDirection, roughness);\n"
+      << "      vec3 specular = D * G * F /\n"
+      << "                      (4.0 * max(dot(N, V), 0.0) * pointNDotL + "
+         "0.001);\n"
+      << "      vec3 kD = (vec3(1.0) - F) * (1.0 - metallic);\n"
+      << "      float attenuation = 1.0 / (1.0 + 0.09 * lightDistance + "
          "0.032 * lightDistance * lightDistance);\n"
-      << "    pointLight = (material.diffuse * pointDiff + "
-         "material.specular * pointSpec) * attenuation;\n"
+      << "      Lo += (kD * albedo / PI + specular) * vec3(3.0) * "
+         "attenuation * pointNDotL;\n"
+      << "    }\n"
       << "  }\n"
-      << "  vec3 color = (material.ambient.rgb + diffuse.rgb + "
-         "specular.rgb + pointLight.rgb) * texColor.rgb;\n"
-      << "  outColor = vec4(color, alpha);\n"
-      << "}\n";
+      << "  vec3 ambient = 0.03 * material.ambient.rgb * albedo;\n";
+  if (has_emissive_texture) {
+    return_string
+        << "  vec3 emissive = texture(emissiveSampler, inTexcoords).rgb * "
+           "material.emissive.rgb;\n";
+  } else {
+    return_string << "  vec3 emissive = material.emissive.rgb;\n";
+  }
+  return_string << "  vec3 color = ambient + Lo + emissive;\n"
+                << "  color = color / (color + vec3(1.0));\n"
+                << "  color = pow(color, vec3(1.0 / 2.2));\n"
+                << "  outColor = vec4(color, alpha);\n"
+                << "}\n";
 
   return return_string.str();
 }

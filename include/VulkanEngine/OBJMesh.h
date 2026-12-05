@@ -84,6 +84,11 @@ class OBJMesh : public SceneObject {
     std::array<float, 4> ambient = {0.8, 0.8, 0.8, 0.0};
     std::array<float, 4> diffuse = {1.0, 1.0, 1.0, 1.0};
     std::array<float, 4> specular = {1.0, 1.0, 1.0, 0.0};
+    float roughness = 1.0f;
+    float metallic = 0.0f;
+    float clearcoat = 0.0f;
+    float padding = 0.0f;
+    std::array<float, 4> emissive = {0.0, 0.0, 0.0, 0.0};
   };
 
   /// \param scene_state Contains information about the current state of the
@@ -103,7 +108,11 @@ class OBJMesh : public SceneObject {
   /// \param has_texture Set to true if the material has a diffuse texture.
   /// \param has_alpha_texture Set to true if the material has an alpha texture.
   const std::string getFragmentShaderString(bool has_texture,
-                                            bool has_alpha_texture) const;
+                                            bool has_alpha_texture,
+                                            bool has_roughness_texture,
+                                            bool has_metallic_texture,
+                                            bool has_normal_texture,
+                                            bool has_emissive_texture) const;
 
   /// Meshes composing this OBJMesh.
   std::vector<std::shared_ptr<MeshBase>> meshes;
@@ -127,6 +136,21 @@ class OBJMesh : public SceneObject {
 
   /// Alpha textures belonging to this mesh.
   std::unordered_map<std::string, std::shared_ptr<Descriptor>> alpha_textures;
+
+  /// PBR roughness textures belonging to this mesh.
+  std::unordered_map<std::string, std::shared_ptr<Descriptor>>
+      roughness_textures;
+
+  /// PBR metallic textures belonging to this mesh.
+  std::unordered_map<std::string, std::shared_ptr<Descriptor>>
+      metallic_textures;
+
+  /// Normal textures belonging to this mesh.
+  std::unordered_map<std::string, std::shared_ptr<Descriptor>> normal_textures;
+
+  /// Emissive textures belonging to this mesh.
+  std::unordered_map<std::string, std::shared_ptr<Descriptor>>
+      emissive_textures;
 
   /// True if the graphics pipeline has been updated.
   bool graphics_pipeline_updated;
