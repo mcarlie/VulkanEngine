@@ -150,39 +150,45 @@ $(document).ready(function(){initNavTree('_shader_8h_source.html',''); initResiz
 <div class="line"><a id="l00062" name="l00062"></a><span class="lineno">   62</span>      <span class="keyword">const</span> std::vector&lt;std::vector&lt;std::shared_ptr&lt;Descriptor&gt;&gt;&gt;&amp;</div>
 <div class="line"><a id="l00063" name="l00063"></a><span class="lineno">   63</span>          _descriptors);</div>
 <div class="line"><a id="l00064" name="l00064"></a><span class="lineno">   64</span> </div>
-<div class="line"><a id="l00068" name="l00068"></a><span class="lineno">   68</span>  <span class="keywordtype">void</span> <a class="code hl_function" href="class_vulkan_engine_1_1_shader.html#a929bf65f211754d31abf603612fe078b">bindDescriptorSet</a>(<span class="keyword">const</span> vk::CommandBuffer&amp; command_buffer,</div>
-<div class="line"><a id="l00069" name="l00069"></a><span class="lineno">   69</span>                         uint32_t descriptor_set_index);</div>
-<div class="line"><a id="l00070" name="l00070"></a><span class="lineno">   70</span> </div>
-<div class="line"><a id="l00072" name="l00072"></a><span class="lineno">   72</span>  <span class="keyword">const</span> std::vector&lt;vk::PipelineShaderStageCreateInfo&gt;&amp; <a class="code hl_function" href="class_vulkan_engine_1_1_shader.html#aa6d01eb0e28d6860e0ed749a735fdb26">getVkShaderStages</a>()</div>
-<div class="line"><a id="l00073" name="l00073"></a><span class="lineno">   73</span>      <span class="keyword">const</span>;</div>
+<div class="line"><a id="l00066" name="l00066"></a><span class="lineno">   66</span>  <span class="keywordtype">void</span> <a class="code hl_function" href="class_vulkan_engine_1_1_shader.html#ad98bf77b85af6bec1360949e1d854822">setPushConstantRanges</a>(</div>
+<div class="line"><a id="l00067" name="l00067"></a><span class="lineno">   67</span>      <span class="keyword">const</span> std::vector&lt;vk::PushConstantRange&gt;&amp; _push_constant_ranges);</div>
+<div class="line"><a id="l00068" name="l00068"></a><span class="lineno">   68</span> </div>
+<div class="line"><a id="l00072" name="l00072"></a><span class="lineno">   72</span>  <span class="keywordtype">void</span> <a class="code hl_function" href="class_vulkan_engine_1_1_shader.html#a929bf65f211754d31abf603612fe078b">bindDescriptorSet</a>(<span class="keyword">const</span> vk::CommandBuffer&amp; command_buffer,</div>
+<div class="line"><a id="l00073" name="l00073"></a><span class="lineno">   73</span>                         uint32_t descriptor_set_index);</div>
 <div class="line"><a id="l00074" name="l00074"></a><span class="lineno">   74</span> </div>
-<div class="line"><a id="l00076" name="l00076"></a><span class="lineno">   76</span>  <span class="keyword">const</span> vk::PipelineLayout <a class="code hl_function" href="class_vulkan_engine_1_1_shader.html#ad1e3540ec53e0d62438b026021ab5f3b">createVkPipelineLayout</a>();</div>
-<div class="line"><a id="l00077" name="l00077"></a><span class="lineno">   77</span> </div>
-<div class="line"><a id="l00078" name="l00078"></a><span class="lineno">   78</span> <span class="keyword">private</span>:</div>
-<div class="line"><a id="l00080" name="l00080"></a><span class="lineno">   80</span>  std::vector&lt;vk::PipelineShaderStageCreateInfo&gt; shader_stages;</div>
+<div class="line"><a id="l00076" name="l00076"></a><span class="lineno">   76</span>  <span class="keyword">const</span> std::vector&lt;vk::PipelineShaderStageCreateInfo&gt;&amp; <a class="code hl_function" href="class_vulkan_engine_1_1_shader.html#aa6d01eb0e28d6860e0ed749a735fdb26">getVkShaderStages</a>()</div>
+<div class="line"><a id="l00077" name="l00077"></a><span class="lineno">   77</span>      <span class="keyword">const</span>;</div>
+<div class="line"><a id="l00078" name="l00078"></a><span class="lineno">   78</span> </div>
+<div class="line"><a id="l00080" name="l00080"></a><span class="lineno">   80</span>  <span class="keyword">const</span> vk::PipelineLayout <a class="code hl_function" href="class_vulkan_engine_1_1_shader.html#ad1e3540ec53e0d62438b026021ab5f3b">createVkPipelineLayout</a>();</div>
 <div class="line"><a id="l00081" name="l00081"></a><span class="lineno">   81</span> </div>
-<div class="line"><a id="l00083" name="l00083"></a><span class="lineno">   83</span>  std::vector&lt;std::shared_ptr&lt;ShaderModule&gt;&gt; shader_modules;</div>
-<div class="line"><a id="l00084" name="l00084"></a><span class="lineno">   84</span> </div>
-<div class="line"><a id="l00086" name="l00086"></a><span class="lineno">   86</span>  std::vector&lt;std::vector&lt;std::shared_ptr&lt;Descriptor&gt;&gt;&gt; descriptors;</div>
-<div class="line"><a id="l00087" name="l00087"></a><span class="lineno">   87</span> </div>
-<div class="line"><a id="l00089" name="l00089"></a><span class="lineno">   89</span>  vk::DescriptorPool vk_descriptor_pool;</div>
-<div class="line"><a id="l00090" name="l00090"></a><span class="lineno">   90</span> </div>
-<div class="line"><a id="l00092" name="l00092"></a><span class="lineno">   92</span>  std::vector&lt;vk::DescriptorSetLayout&gt; vk_descriptor_set_layouts;</div>
-<div class="line"><a id="l00093" name="l00093"></a><span class="lineno">   93</span> </div>
-<div class="line"><a id="l00095" name="l00095"></a><span class="lineno">   95</span>  std::vector&lt;vk::DescriptorSet&gt; vk_descriptor_sets;</div>
-<div class="line"><a id="l00096" name="l00096"></a><span class="lineno">   96</span> </div>
-<div class="line"><a id="l00098" name="l00098"></a><span class="lineno">   98</span>  vk::PipelineLayout vk_pipeline_layout;</div>
-<div class="line"><a id="l00099" name="l00099"></a><span class="lineno">   99</span>};</div>
+<div class="line"><a id="l00082" name="l00082"></a><span class="lineno">   82</span> <span class="keyword">private</span>:</div>
+<div class="line"><a id="l00084" name="l00084"></a><span class="lineno">   84</span>  std::vector&lt;vk::PipelineShaderStageCreateInfo&gt; shader_stages;</div>
+<div class="line"><a id="l00085" name="l00085"></a><span class="lineno">   85</span> </div>
+<div class="line"><a id="l00087" name="l00087"></a><span class="lineno">   87</span>  std::vector&lt;std::shared_ptr&lt;ShaderModule&gt;&gt; shader_modules;</div>
+<div class="line"><a id="l00088" name="l00088"></a><span class="lineno">   88</span> </div>
+<div class="line"><a id="l00090" name="l00090"></a><span class="lineno">   90</span>  std::vector&lt;std::vector&lt;std::shared_ptr&lt;Descriptor&gt;&gt;&gt; descriptors;</div>
+<div class="line"><a id="l00091" name="l00091"></a><span class="lineno">   91</span> </div>
+<div class="line"><a id="l00093" name="l00093"></a><span class="lineno">   93</span>  vk::DescriptorPool vk_descriptor_pool;</div>
+<div class="line"><a id="l00094" name="l00094"></a><span class="lineno">   94</span> </div>
+<div class="line"><a id="l00096" name="l00096"></a><span class="lineno">   96</span>  std::vector&lt;vk::DescriptorSetLayout&gt; vk_descriptor_set_layouts;</div>
+<div class="line"><a id="l00097" name="l00097"></a><span class="lineno">   97</span> </div>
+<div class="line"><a id="l00099" name="l00099"></a><span class="lineno">   99</span>  std::vector&lt;vk::DescriptorSet&gt; vk_descriptor_sets;</div>
 <div class="line"><a id="l00100" name="l00100"></a><span class="lineno">  100</span> </div>
-<div class="line"><a id="l00101" name="l00101"></a><span class="lineno">  101</span>}  <span class="comment">// namespace VulkanEngine</span></div>
-<div class="line"><a id="l00102" name="l00102"></a><span class="lineno">  102</span> </div>
-<div class="line"><a id="l00103" name="l00103"></a><span class="lineno">  103</span><span class="preprocessor">#endif  </span><span class="comment">// INCLUDE_VULKANENGINE_SHADER_H_</span></div>
+<div class="line"><a id="l00102" name="l00102"></a><span class="lineno">  102</span>  vk::PipelineLayout vk_pipeline_layout;</div>
+<div class="line"><a id="l00103" name="l00103"></a><span class="lineno">  103</span> </div>
+<div class="line"><a id="l00105" name="l00105"></a><span class="lineno">  105</span>  std::vector&lt;vk::PushConstantRange&gt; push_constant_ranges;</div>
+<div class="line"><a id="l00106" name="l00106"></a><span class="lineno">  106</span>};</div>
+<div class="line"><a id="l00107" name="l00107"></a><span class="lineno">  107</span> </div>
+<div class="line"><a id="l00108" name="l00108"></a><span class="lineno">  108</span>}  <span class="comment">// namespace VulkanEngine</span></div>
+<div class="line"><a id="l00109" name="l00109"></a><span class="lineno">  109</span> </div>
+<div class="line"><a id="l00110" name="l00110"></a><span class="lineno">  110</span><span class="preprocessor">#endif  </span><span class="comment">// INCLUDE_VULKANENGINE_SHADER_H_</span></div>
 <div class="ttc" id="aclass_vulkan_engine_1_1_shader_html"><div class="ttname"><a href="class_vulkan_engine_1_1_shader.html">VulkanEngine::Shader</a></div><div class="ttdef"><b>Definition:</b> Shader.h:49</div></div>
 <div class="ttc" id="aclass_vulkan_engine_1_1_shader_html_a50d94da47a7cb341f52c370c5ffc6184"><div class="ttname"><a href="class_vulkan_engine_1_1_shader.html#a50d94da47a7cb341f52c370c5ffc6184">VulkanEngine::Shader::setDescriptors</a></div><div class="ttdeci">void setDescriptors(const std::vector&lt; std::vector&lt; std::shared_ptr&lt; Descriptor &gt; &gt; &gt; &amp;_descriptors)</div><div class="ttdef"><b>Definition:</b> Shader.cpp:50</div></div>
 <div class="ttc" id="aclass_vulkan_engine_1_1_shader_html_a74275dacb09c3db0a3bf94a0ec5a1d5b"><div class="ttname"><a href="class_vulkan_engine_1_1_shader.html#a74275dacb09c3db0a3bf94a0ec5a1d5b">VulkanEngine::Shader::~Shader</a></div><div class="ttdeci">~Shader()</div><div class="ttdoc">Destructor.</div><div class="ttdef"><b>Definition:</b> Shader.cpp:40</div></div>
-<div class="ttc" id="aclass_vulkan_engine_1_1_shader_html_a929bf65f211754d31abf603612fe078b"><div class="ttname"><a href="class_vulkan_engine_1_1_shader.html#a929bf65f211754d31abf603612fe078b">VulkanEngine::Shader::bindDescriptorSet</a></div><div class="ttdeci">void bindDescriptorSet(const vk::CommandBuffer &amp;command_buffer, uint32_t descriptor_set_index)</div><div class="ttdef"><b>Definition:</b> Shader.cpp:123</div></div>
-<div class="ttc" id="aclass_vulkan_engine_1_1_shader_html_aa6d01eb0e28d6860e0ed749a735fdb26"><div class="ttname"><a href="class_vulkan_engine_1_1_shader.html#aa6d01eb0e28d6860e0ed749a735fdb26">VulkanEngine::Shader::getVkShaderStages</a></div><div class="ttdeci">const std::vector&lt; vk::PipelineShaderStageCreateInfo &gt; &amp; getVkShaderStages() const</div><div class="ttdef"><b>Definition:</b> Shader.cpp:133</div></div>
-<div class="ttc" id="aclass_vulkan_engine_1_1_shader_html_ad1e3540ec53e0d62438b026021ab5f3b"><div class="ttname"><a href="class_vulkan_engine_1_1_shader.html#ad1e3540ec53e0d62438b026021ab5f3b">VulkanEngine::Shader::createVkPipelineLayout</a></div><div class="ttdeci">const vk::PipelineLayout createVkPipelineLayout()</div><div class="ttdef"><b>Definition:</b> Shader.cpp:137</div></div>
+<div class="ttc" id="aclass_vulkan_engine_1_1_shader_html_a929bf65f211754d31abf603612fe078b"><div class="ttname"><a href="class_vulkan_engine_1_1_shader.html#a929bf65f211754d31abf603612fe078b">VulkanEngine::Shader::bindDescriptorSet</a></div><div class="ttdeci">void bindDescriptorSet(const vk::CommandBuffer &amp;command_buffer, uint32_t descriptor_set_index)</div><div class="ttdef"><b>Definition:</b> Shader.cpp:134</div></div>
+<div class="ttc" id="aclass_vulkan_engine_1_1_shader_html_aa6d01eb0e28d6860e0ed749a735fdb26"><div class="ttname"><a href="class_vulkan_engine_1_1_shader.html#aa6d01eb0e28d6860e0ed749a735fdb26">VulkanEngine::Shader::getVkShaderStages</a></div><div class="ttdeci">const std::vector&lt; vk::PipelineShaderStageCreateInfo &gt; &amp; getVkShaderStages() const</div><div class="ttdef"><b>Definition:</b> Shader.cpp:144</div></div>
+<div class="ttc" id="aclass_vulkan_engine_1_1_shader_html_ad1e3540ec53e0d62438b026021ab5f3b"><div class="ttname"><a href="class_vulkan_engine_1_1_shader.html#ad1e3540ec53e0d62438b026021ab5f3b">VulkanEngine::Shader::createVkPipelineLayout</a></div><div class="ttdeci">const vk::PipelineLayout createVkPipelineLayout()</div><div class="ttdef"><b>Definition:</b> Shader.cpp:148</div></div>
+<div class="ttc" id="aclass_vulkan_engine_1_1_shader_html_ad98bf77b85af6bec1360949e1d854822"><div class="ttname"><a href="class_vulkan_engine_1_1_shader.html#ad98bf77b85af6bec1360949e1d854822">VulkanEngine::Shader::setPushConstantRanges</a></div><div class="ttdeci">void setPushConstantRanges(const std::vector&lt; vk::PushConstantRange &gt; &amp;_push_constant_ranges)</div><div class="ttdoc">Set push-constant ranges used by this shader's pipeline layout.</div><div class="ttdef"><b>Definition:</b> Shader.cpp:123</div></div>
 <div class="ttc" id="anamespace_vulkan_engine_html"><div class="ttname"><a href="namespace_vulkan_engine.html">VulkanEngine</a></div><div class="ttdoc">TODO development of this class is in progress.</div><div class="ttdef"><b>Definition:</b> Attribute.h:44</div></div>
 </div><!-- fragment --></div><!-- contents -->
 </div><!-- doc-content -->
