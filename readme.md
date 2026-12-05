@@ -4,7 +4,7 @@ This is a simple graphics engine based on Vulkan.
 
 This project was started to get some insight into how modern graphics APIs work.
 
-![Screenshot 2024-09-07 233550](https://github.com/user-attachments/assets/f33099f1-d741-430c-a44b-0980b3e26e47)
+![OBJViewer screenshot](doc/OBJViewer.png)
 
 ## Documentation
 [Doxygen output](https://mcarlie.github.io/VulkanEngine/)
@@ -78,7 +78,10 @@ OBJViewer demonstrates loading and rendering an OBJ file with the API.
 ./build/examples/OBJViewer --obj assets/bunny.obj
 ```
 
-Use the `--obj` option to specify the obj file and `--mtl` to specify the mtl file (if it's not in the same directory).
+Use `--obj` to specify the OBJ file and `--mtl` to specify the MTL file (if
+it's not in the same directory).
+By default, OBJViewer shows one object. Use `--grid N` to render an N-by-N
+performance grid; `--spacing` controls the extra gap between object bounds.
 Press **F** to toggle a point light at the camera position.
 
 Transparent shapes within each OBJ mesh are drawn after opaque shapes and
